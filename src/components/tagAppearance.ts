@@ -28,17 +28,31 @@ const textColors: { [color: string]: string | undefined } = {
     orange: "#ad4e00",
 };
 
+const darkTextColors: { [color: string]: string | undefined } = {
+    geekblue: "#adc6ff",
+    purple: "#d3adf7",
+};
+
 /** Colour of the tag for a kind of type. antd's preset colours are outlined; grey is solid. */
-export function tagAppearance(kind: TypeKind): Pick<TagProps, "color" | "variant" | "style"> {
+export function tagAppearance(kind: TypeKind, dark = false): Pick<TagProps, "color" | "variant" | "style"> {
     if (kind === "null") {
         // Nullable unions are routine in Avro, so null sits back as a quiet neutral pill instead of alarm red.
         return {
             color: "default",
             variant: "outlined",
-            style: { color: "#475569", backgroundColor: "#f1f5f9", borderColor: "#cbd5e1" },
+            style: dark
+                ? { color: "#cbd5e1", backgroundColor: "#1e293b", borderColor: "#475569" }
+                : { color: "#475569", backgroundColor: "#f1f5f9", borderColor: "#cbd5e1" },
         };
     }
     const color = tagColors[kind];
+    if (dark) {
+        if (color === GREY) {
+            return { color: "#52525b", variant: "solid" };
+        }
+        const darkText = darkTextColors[color];
+        return { color, variant: "outlined", style: darkText ? { color: darkText } : undefined };
+    }
     const text = textColors[color];
     return { color, variant: color === GREY ? "solid" : "outlined", style: text ? { color: text } : undefined };
 }

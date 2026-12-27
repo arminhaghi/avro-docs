@@ -236,6 +236,17 @@ describe("Record table", () => {
         expect(screen.getByText("uuid")).toHaveStyle({ backgroundColor: "#767676" });
     });
 
+    it("opens a logical type tooltip on click for touch devices", async () => {
+        open("/com.example.A");
+        await requests[0].reply(found({ ...record, fields: [{ name: "id", type: { type: "string", logicalType: "uuid" } }] }));
+
+        const tag = screen.getByText("uuid").closest(".ant-tag")!;
+        expect(tag).toHaveClass("type-tag-interactive");
+        fireEvent.click(tag);
+
+        expect(await screen.findByRole("tooltip")).toHaveTextContent("Logical type on STRING: unicode character sequence");
+    });
+
     it("opens links in documentation in a new tab", async () => {
         open("/com.example.A");
         await requests[0].reply(found(record));

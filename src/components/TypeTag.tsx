@@ -1,15 +1,27 @@
 import { Tag, Tooltip } from "antd";
 import { Fragment, type JSX } from "react";
 import { Link } from "react-router";
+import { useTheme } from "../context/theme";
 import type { TypeDescription } from "../schema/describe";
 import BreakableName from "./BreakableName";
 import { tagAppearance } from "./tagAppearance";
 
 const TypeTag = ({ type }: { type: TypeDescription }): JSX.Element => {
+    const { mode } = useTheme();
     const hasLink = type.parts.some(part => part.link);
+    const interactive = !hasLink && Boolean(type.tooltip);
     return (
-        <Tooltip title={type.tooltip} mouseEnterDelay={0.4} trigger={["hover", "focus"]} styles={{ root: { maxWidth: 360 } }}>
-            <Tag {...tagAppearance(type.kind)} tabIndex={!hasLink && type.tooltip ? 0 : undefined}>
+        <Tooltip
+            title={type.tooltip}
+            mouseEnterDelay={0.4}
+            trigger={interactive ? ["hover", "focus", "click"] : ["hover", "focus"]}
+            styles={{ root: { maxWidth: 360 } }}
+        >
+            <Tag
+                {...tagAppearance(type.kind, mode === "dark")}
+                className={interactive ? "type-tag-interactive" : undefined}
+                tabIndex={interactive ? 0 : undefined}
+            >
                 {type.parts.map((part, i) => (
                     <Fragment key={i}>
                         {part.link

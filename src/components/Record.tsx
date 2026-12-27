@@ -6,6 +6,7 @@ import { EnumColumns, RecordColumns } from "../models/TableColumns";
 import type { SchemaContext, TypeDescription } from "../schema/describe";
 import { buildFieldRows, hasDefault, type EnumRow, type FieldRow } from "../schema/rows";
 import type { NamedDefinition } from "../schema/types";
+import { copyText } from "../utils/copyText";
 import Markdown from "./Markdown";
 
 interface PropsType {
@@ -133,7 +134,7 @@ const CopyFieldLinkButton = ({ fieldPath }: { fieldPath: string }): JSX.Element 
         params.set("field", fieldPath);
         url.hash = `#${hashPath}?${params.toString()}`;
         try {
-            await navigator.clipboard.writeText(url.toString());
+            await copyText(url.toString());
         } catch {
             return;
         }

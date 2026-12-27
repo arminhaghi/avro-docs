@@ -7,6 +7,7 @@ import type { FieldReference } from "../schema/collect";
 import { resolveName } from "../schema/names";
 import { NamedDefinition, stringOrEmpty } from "../schema/types";
 import { recordVisit, SavedPage } from "../storage/savedPages";
+import { copyText } from "../utils/copyText";
 import Collapsible from "./Collapsible";
 import CopySchemaButton from "./CopySchemaButton";
 import FavoriteButton from "./FavoriteButton";
@@ -37,7 +38,7 @@ const CopyFqnButton = ({ value }: { value: string }): JSX.Element => {
     const copy = async () => {
         window.clearTimeout(timerRef.current);
         try {
-            await navigator.clipboard.writeText(value);
+            await copyText(value);
         } catch {
             return;
         }

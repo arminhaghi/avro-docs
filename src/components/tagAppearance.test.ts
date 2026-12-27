@@ -32,16 +32,29 @@ const contrast = (one: string, other: string): number => {
 };
 
 describe("tag colours", () => {
-    const tokens = theme.getDesignToken() as unknown as { [name: string]: string };
+    const lightTokens = theme.getDesignToken() as unknown as { [name: string]: string };
+    const darkTokens = theme.getDesignToken({ algorithm: theme.darkAlgorithm }) as unknown as { [name: string]: string };
 
     // As antd draws them: white on a solid tag; on an outlined one the hue's seventh shade on its first, unless overridden.
-    it.each(kinds)("can be read for %s", kind => {
-        const { color, variant, style } = tagAppearance(kind);
+    it.each(kinds)("can be read in light mode for %s", kind => {
+        const { color, variant, style } = tagAppearance(kind, false);
         const [text, fill] = variant === "solid"
             ? ["#ffffff", color!]
             : [
-                (style as { color?: string } | undefined)?.color ?? tokens[`${color}7`],
-                (style as { backgroundColor?: string } | undefined)?.backgroundColor ?? tokens[`${color}1`],
+                (style as { color?: string } | undefined)?.color ?? lightTokens[`${color}7`],
+                (style as { backgroundColor?: string } | undefined)?.backgroundColor ?? lightTokens[`${color}1`],
+            ];
+
+        expect(contrast(text, fill)).toBeGreaterThanOrEqual(4.5);
+    });
+
+    it.each(kinds)("can be read in dark mode for %s", kind => {
+        const { color, variant, style } = tagAppearance(kind, true);
+        const [text, fill] = variant === "solid"
+            ? ["#ffffff", color!]
+            : [
+                (style as { color?: string } | undefined)?.color ?? darkTokens[`${color}7`],
+                (style as { backgroundColor?: string } | undefined)?.backgroundColor ?? darkTokens[`${color}1`],
             ];
 
         expect(contrast(text, fill)).toBeGreaterThanOrEqual(4.5);
