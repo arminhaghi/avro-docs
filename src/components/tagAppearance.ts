@@ -33,16 +33,17 @@ const darkTextColors: { [color: string]: string | undefined } = {
     purple: "#d3adf7",
 };
 
-/** Colour of the tag for a kind of type. antd's preset colours are outlined; grey is solid. */
+/**
+ * Colour of the tag for a kind of type. antd's preset colours are outlined; grey is solid.
+ * The corrections above are of antd's own palette, so they go by antd's theme and stay here, not in App.css.
+ */
 export function tagAppearance(kind: TypeKind, dark = false): Pick<TagProps, "color" | "variant" | "style"> {
     if (kind === "null") {
         // Nullable unions are routine in Avro, so null sits back as a quiet neutral pill instead of alarm red.
         return {
             color: "default",
             variant: "outlined",
-            style: dark
-                ? { color: "#cbd5e1", backgroundColor: "#1e293b", borderColor: "#475569" }
-                : { color: "#475569", backgroundColor: "#f1f5f9", borderColor: "#cbd5e1" },
+            style: { color: "var(--pill-text)", backgroundColor: "var(--fill)", borderColor: "var(--pill-border)" },
         };
     }
     const color = tagColors[kind];

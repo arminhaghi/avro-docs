@@ -22,7 +22,7 @@ const AppHeader = ({ onOpenSidebar, sidebarOpen, sidebarToggleRef }: PropsType):
     const themeLabel = isDark ? "Switch to light mode" : "Switch to dark mode";
 
     return (
-        <Header className="app-header" style={{ backgroundColor: "#00092D" }} >
+        <Header className="app-header">
             {onOpenSidebar && (
                 <button
                     ref={sidebarToggleRef}

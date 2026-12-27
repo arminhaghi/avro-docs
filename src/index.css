@@ -5,7 +5,9 @@ body {
     sans-serif;
   font-size: 14px;
   line-height: 1.5715;
-  color: rgba(0, 0, 0, 0.85);
+  /* Set in App.css, for both themes. */
+  background: var(--page-bg);
+  color: var(--text);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
