@@ -6,6 +6,7 @@ import { theme as antdTheme, type ThemeConfig } from "antd";
  * In dark mode these must match, as themes.test.ts checks:
  *   colorBgLayout = --page-bg, colorBgContainer = --surface, colorBorder and colorBorderSecondary =
  *   --surface-border, colorLink = --accent.
+ * In light mode colorBgLayout, the type pages' grey, = --home-bg.
  */
 
 /** Keeps the brand blues and layout spacing while modernising corners and surface contrast. */

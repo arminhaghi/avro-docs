@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Avro Docs">
+  <g fill="none" stroke="#0284C7" stroke-width="26" stroke-linecap="round">
+    <path d="M256 112 L112 400"/>
+    <path d="M256 112 L400 400"/>
+    <path d="M172 280 L340 280"/>
+  </g>
+  <g stroke="#F5F7FA" stroke-width="10">
+    <circle cx="256" cy="112" r="46" fill="#00092D"/>
+    <circle cx="112" cy="400" r="40" fill="#00092D"/>
+    <circle cx="400" cy="400" r="40" fill="#00092D"/>
+    <circle cx="172" cy="280" r="30" fill="#0958D9"/>
+    <circle cx="340" cy="280" r="30" fill="#0958D9"/>
+  </g>
+</svg>

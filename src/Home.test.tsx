@@ -2,7 +2,10 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Home from "./Home";
+import logoMarkLight from "./assets/logo-mark-light.svg";
+import logoMarkDark from "./assets/logo-mark.svg";
 import { SchemaIndexContext, SchemaIndexProvider } from "./context/data";
+import { ThemeProvider } from "./context/theme";
 import { createSchemaIndex, IndexEntry } from "./schema/schemaIndex";
 import { readFavorites, readRecents, recordVisit, SavedPage, storageKey, toggleFavorite } from "./storage/savedPages";
 
@@ -19,22 +22,24 @@ beforeEach(() => localStorage.clear());
 
 let url = "";
 
-const open = () => {
+const open = (schemas = names) => {
     const Location = () => {
         const { pathname, search } = useLocation();
         url = pathname + search;
         return null;
     };
     return render(
-        <SchemaIndexContext value={createSchemaIndex(names.map(entry))}>
-            <MemoryRouter>
-                <Routes>
-                    <Route path="/" element={<Home />} />
-                    <Route path="/:item" element={null} />
-                </Routes>
-                <Location />
-            </MemoryRouter>
-        </SchemaIndexContext>,
+        <ThemeProvider>
+            <SchemaIndexContext value={createSchemaIndex(schemas.map(entry))}>
+                <MemoryRouter>
+                    <Routes>
+                        <Route path="/" element={<Home />} />
+                        <Route path="/:item" element={null} />
+                    </Routes>
+                    <Location />
+                </MemoryRouter>
+            </SchemaIndexContext>
+        </ThemeProvider>,
     );
 };
 
@@ -166,6 +171,23 @@ describe("Home", () => {
         });
 
         expect(cards("Recently viewed")).toEqual(["Rating"]);
+    });
+});
+
+describe("the theme of the home page", () => {
+    it.each([["a list of schemas", names], ["no schemas", []]])("is switched from the page, logo included, with %s", (_case, schemas) => {
+        open(schemas);
+        const mark = () => document.querySelector(".home-mark")!.getAttribute("src");
+        expect(mark()).toBe(logoMarkLight);
+
+        fireEvent.click(button("Switch to dark mode"));
+
+        expect(document.documentElement).toHaveAttribute("data-theme", "dark");
+        expect(mark()).toBe(logoMarkDark);
+
+        fireEvent.click(button("Switch to light mode"));
+
+        expect(mark()).toBe(logoMarkLight);
     });
 });
 

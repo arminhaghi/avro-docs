@@ -104,23 +104,30 @@
   --scrim: rgba(0, 9, 45, 0.45);
   --drawer-shadow: rgba(0, 9, 45, 0.25);
 
-  /* The home page. These have one value each for now, which both themes use. */
-  --home-bg: var(--navy);
-  --home-heading: var(--header-text);
-  --home-note: rgba(255, 255, 255, 0.75);
-  --home-muted: #a9b1c9;
-  --home-card-bg: rgba(255, 255, 255, 0.06);
-  --home-card-border: rgba(255, 255, 255, 0.12);
-  --home-card-hover-bg: rgba(255, 255, 255, 0.1);
-  --home-card-hover-border: var(--header-border);
-  --home-button-text: #c5cbe0;
-  --home-button-hover-bg: var(--header-hover-bg);
-  --home-button-hover-text: var(--header-text);
-  --home-button-disabled: rgba(255, 255, 255, 0.22);
-  --home-star: #ffd666;
-  --home-focus: var(--header-focus);
-  --home-footer-text: rgba(255, 255, 255, 0.65);
-  --home-footer-link: rgba(255, 255, 255, 0.9);
+  /*
+   * The home page, light like the type pages: --home-bg is the grey antd gives them. The dark values are
+   * written out in the dark block, as the variables named here mean other colours there.
+   */
+  --home-bg: #f5f7fa;
+  --home-heading: var(--text-strong);
+  --home-note: var(--text-muted);
+  --home-muted: var(--text-muted);
+  --home-card-bg: var(--surface);
+  --home-card-border: var(--surface-border);
+  --home-card-hover-bg: var(--surface);
+  --home-card-hover-border: var(--border-strong);
+  --home-button-text: var(--text-muted);
+  --home-button-hover-bg: var(--fill);
+  --home-button-hover-text: var(--text-strong);
+  --home-button-disabled: #cbd5e1;
+  --home-star: var(--text-favorite);
+  --home-focus: var(--accent);
+  --home-footer-text: var(--text-muted);
+  --home-footer-link: var(--accent);
+  /* The search box's border at rest, which has to stand out from the grey. */
+  --home-search-border: var(--control-border);
+  --home-toggle-border: var(--control-border);
+  --home-toggle-text: var(--text-muted);
 }
 
 :root[data-theme="dark"] {
@@ -194,6 +201,28 @@
   --json-string: #86efac;
   --json-number: #fdba74;
   --json-literal: #d8b4fe;
+
+  /* The home page stays navy, like the header. */
+  --home-bg: var(--navy);
+  --home-heading: var(--header-text);
+  --home-note: rgba(255, 255, 255, 0.75);
+  --home-muted: #a9b1c9;
+  --home-card-bg: rgba(255, 255, 255, 0.06);
+  --home-card-border: rgba(255, 255, 255, 0.12);
+  --home-card-hover-bg: rgba(255, 255, 255, 0.1);
+  --home-card-hover-border: var(--header-border);
+  --home-button-text: #c5cbe0;
+  --home-button-hover-bg: var(--header-hover-bg);
+  --home-button-hover-text: var(--header-text);
+  --home-button-disabled: rgba(255, 255, 255, 0.22);
+  --home-star: #ffd666;
+  --home-focus: var(--header-focus);
+  --home-footer-text: rgba(255, 255, 255, 0.65);
+  --home-footer-link: rgba(255, 255, 255, 0.9);
+  /* antd's own dark border. */
+  --home-search-border: var(--surface-border);
+  --home-toggle-border: var(--header-border);
+  --home-toggle-text: var(--header-text);
 }
 
 /* Title and search share a row; on narrow screens the search wraps onto its own. */
@@ -234,7 +263,12 @@
   outline-offset: 2px;
 }
 
+/* In the header and on the home page, each of which gives it its colours. */
 .app-theme-toggle {
+  --toggle-border: var(--header-border);
+  --toggle-text: var(--header-text);
+  --toggle-hover-bg: var(--header-hover-bg);
+  --toggle-focus: var(--header-focus);
   display: inline-flex;
   flex: none;
   align-items: center;
@@ -242,20 +276,20 @@
   width: 36px;
   height: 36px;
   padding: 0;
-  border: 1px solid var(--header-border);
+  border: 1px solid var(--toggle-border);
   border-radius: 6px;
   background: transparent;
-  color: var(--header-text);
+  color: var(--toggle-text);
   font-size: 16px;
   cursor: pointer;
 }
 
 .app-theme-toggle:hover {
-  background: var(--header-hover-bg);
+  background: var(--toggle-hover-bg);
 }
 
 .app-theme-toggle:focus-visible {
-  outline: 2px solid var(--header-focus);
+  outline: 2px solid var(--toggle-focus);
   outline-offset: 2px;
 }
 
@@ -675,8 +709,20 @@ a.sidebar-link:focus-visible {
 }
 
 .ant-layout.home {
+  position: relative;
   min-height: 100vh;
   background: var(--home-bg);
+}
+
+/* In the top corner, and out of the flow, so that the page does not move for it. */
+.home .app-theme-toggle {
+  --toggle-border: var(--home-toggle-border);
+  --toggle-text: var(--home-toggle-text);
+  --toggle-hover-bg: var(--home-button-hover-bg);
+  --toggle-focus: var(--home-focus);
+  position: absolute;
+  top: 14px;
+  right: 24px;
 }
 
 /*
@@ -736,6 +782,11 @@ a.sidebar-link:focus-visible {
   min-width: 280px;
 }
 
+/* Only at rest: hovered, focused and open, the border is antd's. */
+.home-search.ant-select:not(:hover, .ant-select-focused, .ant-select-open) {
+  border-color: var(--home-search-border);
+}
+
 .home-search .ant-select-placeholder {
   flex: 1;
   text-align: center;
@@ -763,7 +814,6 @@ a.sidebar-link:focus-visible {
   margin-left: 8px;
 }
 
-/* On the dark background of the home page. */
 .home-footer {
   padding: 0 0 12px;
   color: var(--home-footer-text);
@@ -1743,6 +1793,10 @@ a.ref-link:focus-visible {
 @media (max-width: 575px) {
   .ant-layout-header.app-header {
     padding: 8px 16px 12px;
+  }
+
+  .home .app-theme-toggle {
+    right: 16px;
   }
 
   /* The title shares its row with the menu toggle when present. */
