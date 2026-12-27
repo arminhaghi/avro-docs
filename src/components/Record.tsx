@@ -3,7 +3,7 @@ import { Table, type TableColumnsType } from "antd";
 import { useEffect, useMemo, useRef, useState, type JSX, type Key } from "react";
 import { useSearchParams } from "react-router";
 import { EnumColumns, RecordColumns } from "../models/TableColumns";
-import type { SchemaContext, TypeDescription } from "../schema/describe";
+import type { SchemaContext } from "../schema/describe";
 import { buildFieldRows, hasDefault, type EnumRow, type FieldRow } from "../schema/rows";
 import type { NamedDefinition } from "../schema/types";
 import { copyText } from "../utils/copyText";
@@ -52,51 +52,6 @@ function collectExpandableKeys(rows: TableRow[]): Key[] {
         }
     }
     return keys;
-}
-
-function typeText(type: TypeDescription): string {
-    return type.parts.map(part => part.text).join("");
-}
-
-function rowMatches(row: TableRow, needle: string): boolean {
-    if (row.symbols) {
-        return false;
-    }
-    return row.name.toLowerCase().includes(needle)
-        || row.doc.toLowerCase().includes(needle)
-        || (row.aliases?.some(alias => alias.toLowerCase().includes(needle)) ?? false)
-        || typeText(row.type).toLowerCase().includes(needle);
-}
-
-function filterRows(rows: TableRow[], needle: string): { rows: TableRow[]; expanded: Key[]; matchCount: number } {
-    const expanded: Key[] = [];
-    let matchCount = 0;
-
-    const visit = (list: TableRow[]): TableRow[] => {
-        const kept: TableRow[] = [];
-        for (const row of list) {
-            if (row.symbols) {
-                continue;
-            }
-            const selfMatch = rowMatches(row, needle);
-            if (selfMatch) {
-                matchCount++;
-            }
-            const isEnum = row.children?.some(child => child.symbols);
-            const filteredChildren = !isEnum && row.children ? visit(row.children) : [];
-            if (selfMatch || filteredChildren.length > 0) {
-                if (filteredChildren.length > 0) {
-                    expanded.push(row.key);
-                    kept.push({ ...row, children: filteredChildren });
-                } else {
-                    kept.push(row);
-                }
-            }
-        }
-        return kept;
-    };
-
-    return { rows: visit(rows), expanded, matchCount };
 }
 
 function findFieldPath(rows: TableRow[], target: string): { key: Key; ancestors: Key[] } | undefined {
@@ -210,14 +165,11 @@ function toTableColumns(withDefaults: boolean): TableColumnsType<TableRow> {
     });
 }
 
-/** The body of a record's page: the table of its fields, with optional filter and expand controls. */
+/** The body of a record's page: the table of its fields, with their count and a button that expands them all. */
 const Record = ({ definition, context }: PropsType): JSX.Element => {
     const [searchParams] = useSearchParams();
     const targetField = searchParams.get("field") || undefined;
-    const [query, setQuery] = useState("");
     const [expandedKeys, setExpandedKeys] = useState<Key[]>([]);
-    // What the reader opened and closed while filtering. It holds for that filter only, not the unfiltered table.
-    const [filterExpanded, setFilterExpanded] = useState<{ needle: string; keys: Key[] }>();
     const wrapperRef = useRef<HTMLDivElement>(null);
 
     const { rows, columns, allExpandableKeys } = useMemo(() => {
@@ -249,19 +201,10 @@ const Record = ({ definition, context }: PropsType): JSX.Element => {
         return () => window.clearTimeout(timer);
     }, [highlightedTarget]);
 
-    const needle = query.trim().toLowerCase();
-    const filtered = useMemo(
-        () => needle ? filterRows(rows, needle) : undefined,
-        [rows, needle],
-    );
-
-    const shownRows = filtered ? filtered.rows : rows;
     const autoExpanded = highlightedTarget && dismissedTarget !== targetField ? highlightedTarget.ancestors : [];
-    const effectiveExpandedKeys = filtered
-        ? filterExpanded?.needle === needle ? filterExpanded.keys : filtered.expanded
-        : autoExpanded.length > 0
-            ? Array.from(new Set([...expandedKeys, ...autoExpanded]))
-            : expandedKeys;
+    const effectiveExpandedKeys = autoExpanded.length > 0
+        ? Array.from(new Set([...expandedKeys, ...autoExpanded]))
+        : expandedKeys;
     const hasExpandable = allExpandableKeys.length > 0;
     const showToolbar = rows.length > 0 && (hasExpandable || rows.length >= 6);
     const allExpanded = hasExpandable && allExpandableKeys.every(key => effectiveExpandedKeys.includes(key));
@@ -273,24 +216,12 @@ const Record = ({ definition, context }: PropsType): JSX.Element => {
         setExpandedKeys(allExpanded ? [] : allExpandableKeys);
     };
 
-    const countText = filtered
-        ? `${filtered.matchCount} matching`
-        : `${rows.length} ${rows.length === 1 ? "field" : "fields"}`;
-
     return (
         <div ref={wrapperRef}>
             {showToolbar && (
                 <div className="record-toolbar">
-                    <input
-                        type="search"
-                        className="record-filter-input"
-                        aria-label="Filter fields"
-                        placeholder="Filter fields…"
-                        value={query}
-                        onChange={event => setQuery(event.target.value)}
-                    />
-                    <span className="record-field-count" role="status">{countText}</span>
-                    {hasExpandable && !filtered && (
+                    <span className="record-field-count">{rows.length} {rows.length === 1 ? "field" : "fields"}</span>
+                    {hasExpandable && (
                         <button
                             type="button"
                             className="record-expand-toggle"
@@ -305,21 +236,17 @@ const Record = ({ definition, context }: PropsType): JSX.Element => {
                 bordered
                 className="record-table"
                 columns={columns}
-                dataSource={shownRows}
+                dataSource={rows}
                 pagination={false}
                 // Columns keep their widths whatever is in them.
                 tableLayout="fixed"
                 scroll={{ x: MIN_WIDTH }}
                 rowClassName={row => highlightedTarget?.key === row.key ? "is-highlighted-row" : ""}
-                locale={{ emptyText: filtered ? "No matching fields" : "No fields" }}
+                locale={{ emptyText: "No fields" }}
                 expandable={{
                     indentSize: INDENT,
                     expandedRowKeys: effectiveExpandedKeys,
                     onExpandedRowsChange: keys => {
-                        if (filtered) {
-                            setFilterExpanded({ needle, keys: [...keys] });
-                            return;
-                        }
                         if (targetField) {
                             setDismissedTarget(targetField);
                         }

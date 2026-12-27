@@ -30,6 +30,8 @@ const missing: Reply = { ok: false, json: () => Promise.reject(new Error("no bod
 
 /** A fetch stand-in whose requests are answered by the test, in any order. */
 let requests: { url: string; reply: (reply: Reply) => Promise<void> }[] = [];
+/** The requests for the references, kept apart from those for schema files. ReferencedBy has its own tests. */
+let referenceRequests: typeof requests = [];
 const realFetch = window.fetch;
 const realConsoleError = console.error;
 
@@ -40,8 +42,9 @@ let router!: NavigateFunction;
 beforeEach(() => {
     localStorage.clear();
     requests = [];
+    referenceRequests = [];
     window.fetch = ((url: string) => new Promise<Reply>(resolve => {
-        requests.push({
+        (url.endsWith("/schema-references.json") ? referenceRequests : requests).push({
             url,
             reply: async (reply) => {
                 await act(async () => {
@@ -241,6 +244,8 @@ describe("scroll position", () => {
         vi.spyOn(window, "scrollTo").mockImplementation(() => scrolls.push("top"));
         Element.prototype.scrollIntoView = () => scrolls.push("field");
         await load("/com.example.Hash?source=com.example.A");
+        const references = { "com.example.Hash": { "com.example.Child": { digest: "com.example.A" } } };
+        await referenceRequests[0].reply(found({ references }));
 
         fireEvent.click(screen.getByRole("link", { name: "Child.digest" }));
 
@@ -785,7 +790,7 @@ describe("Record toolbar and aliases", () => {
         expect(screen.getByText("ONE")).toBeInTheDocument();
     });
 
-    it("filters nested fields and supports Expand all / Collapse all", async () => {
+    it("supports Expand all / Collapse all, at every depth", async () => {
         open("/com.example.A");
         await requests[0].reply(found(complexSchema));
 
@@ -795,57 +800,40 @@ describe("Record toolbar and aliases", () => {
 
         fireEvent.click(screen.getByRole("button", { name: "Collapse all" }));
         expect(screen.queryByText("deepTarget")).not.toBeInTheDocument();
-
-        fireEvent.change(screen.getByRole("searchbox", { name: "Filter fields" }), { target: { value: "deepTarget" } });
-        expect(screen.getByText("deepTarget")).toBeInTheDocument();
-        expect(screen.queryByText("alpha")).not.toBeInTheDocument();
-        expect(screen.getByText("1 matching")).toBeInTheDocument();
     });
 
-    const filter = (value: string) =>
-        fireEvent.change(screen.getByRole("searchbox", { name: "Filter fields" }), { target: { value } });
-    const toggle = (fieldName: string) => fireEvent.click(
-        document.querySelector(`[data-row-key^="${fieldName}-"] button.ant-table-row-expand-icon`)!,
-    );
+    const show = async (fields: unknown[], query = "") => {
+        open(`/com.example.A${query}`);
+        await requests[0].reply(found({ ...complexSchema, fields }));
+    };
+    const ints = (length: number) => Array.from({ length }, (_, i) => ({ name: `f${i}`, type: "int" }));
+    const toolbar = () => document.querySelector(".record-toolbar");
 
-    it("expands and collapses the rows of a filtered table", async () => {
-        open("/com.example.A");
-        await requests[0].reply(found(complexSchema));
+    it("has a toolbar with the count and the button when there is something to expand", async () => {
+        await show(complexSchema.fields);
 
-        filter("nested");
-        expect(screen.queryByText("deepTarget")).not.toBeInTheDocument();
-        toggle("nested");
-        expect(screen.getByText("deepTarget")).toBeInTheDocument();
-        toggle("nested");
-        expect(screen.queryByText("deepTarget")).not.toBeInTheDocument();
-
-        filter("tags");
-        toggle("tags");
-        expect(screen.getByText("ONE")).toBeInTheDocument();
+        expect(toolbar()).toHaveTextContent(/^3 fieldsExpand all$/);
     });
 
-    it("collapses a row that the filter expanded, until the filter changes", async () => {
-        open("/com.example.A");
-        await requests[0].reply(found(complexSchema));
+    it("has a toolbar with the count alone for six or more fields with nothing to expand", async () => {
+        await show(ints(6));
 
-        filter("deepTarget");
-        toggle("nested");
-        expect(screen.queryByText("deepTarget")).not.toBeInTheDocument();
-
-        filter("deep");
-        expect(screen.getByText("deepTarget")).toBeInTheDocument();
+        expect(toolbar()).toHaveTextContent(/^6 fields$/);
     });
 
-    it("leaves the unfiltered table as it was once the filter is cleared", async () => {
-        open("/com.example.A");
-        await requests[0].reply(found(complexSchema));
-        toggle("tags");
+    it("has no toolbar for a few fields with nothing to expand", async () => {
+        await show(ints(5));
 
-        filter("nested");
-        toggle("nested");
-        filter("");
+        expect(toolbar()).toBeNull();
+    });
 
-        expect(screen.getByText("ONE")).toBeInTheDocument();
+    it("opens the rows above a linked field, until they are collapsed", async () => {
+        await show(complexSchema.fields, "?field=nested.deepTarget");
+
+        expect(screen.getByText("deepTarget").closest("tr")).toHaveClass("is-highlighted-row");
+
+        fireEvent.click(document.querySelector("[data-row-key^=\"nested-\"] button.ant-table-row-expand-icon")!);
+
         expect(screen.queryByText("deepTarget")).not.toBeInTheDocument();
     });
 });
@@ -869,29 +857,6 @@ describe("Copy FQN", () => {
 
         expect(writeText).toHaveBeenCalledWith("com.example.A");
         expect(screen.getByRole("button", { name: "Copied fully qualified name" })).toBeInTheDocument();
-    });
-});
-
-describe("Referenced by links", () => {
-    it("lists referring top-level and nested fields on a nested type page and highlights on click", async () => {
-        await load("/com.example.Hash?source=com.example.A");
-
-        const nav = screen.getByRole("navigation", { name: "Referenced by" });
-        const topLink = nav.querySelector("a[href=\"/com.example.A?field=hash\"]");
-        const nestedLink = screen.getByRole("link", { name: "Child.digest" });
-        expect(topLink).toHaveTextContent("A.hash");
-        expect(nestedLink).toHaveAttribute("href", "/com.example.Child?source=com.example.A&field=digest");
-
-        fireEvent.click(nestedLink!);
-
-        expect(url).toBe("/com.example.Child?source=com.example.A&field=digest");
-        expect(screen.getByText("digest").closest("tr")).toHaveClass("is-highlighted-row");
-    });
-
-    it("omits Referenced by on a top-level schema page", async () => {
-        await load("/com.example.A");
-
-        expect(screen.queryByRole("navigation", { name: "Referenced by" })).not.toBeInTheDocument();
     });
 });
 

@@ -5,6 +5,7 @@ Avro Docs turns a folder of [Apache Avro](https://avro.apache.org/) schema files
 - Search every schema by name or namespace, or browse them by namespace in the collapsible sidebar.
 - See each record's fields with their types, defaults and documentation. Long descriptions and defaults are collapsed until you ask for more.
 - Expand nested records in place, or follow a link to a nested type's own page.
+- See on each type's page which record fields use it, across all your schema files, and follow each to the field. A long list is collapsed and grouped by namespace.
 - Write `doc` attributes in [Markdown](https://commonmark.org/help/); they are rendered as formatted text.
 - View any type as JSON and copy it. A nested type is copied as a self-contained schema.
 - Mark favorites, put them in your own order, and see recently viewed types on the home page. Both are kept in your browser.
@@ -74,7 +75,7 @@ npm install --save-dev avro-docs
 | `--title <text>` | | `build`, `serve` | The site's name, shown in the header, on the home page and in the browser tab. Default `Avro Docs`. At most 80 characters. |
 | `--repo-url <url>` | | `build`, `serve` | Adds a "Schema repository" link to the footer. Must be an `http` or `https` URL with no user name or password in it. |
 | `--release <text>` | | `build`, `serve` | A label for the version of the schemas, such as `1.4.2` or a git tag, shown in the footer as "Release 1.4.2". Any text of at most 40 characters; it is not read from git or anywhere else. |
-| `--no-sidebar` | | `build`, `serve` | Hides the schema browser sidebar on type pages. The sidebar is shown by default (`--sidebar` is also accepted). |
+| `--no-sidebar` | | `build`, `serve` | Hides the schema browser sidebar on type pages. The sidebar is shown by default. |
 | `--strict` | | `build` | Exit with code 1 if there are warnings. The site is still written. |
 | `--port <number>` | `-p` | `serve` | Port to listen on. Default 4173. |
 | `--host <name>` | | `serve` | Host name or address to listen on. Default `localhost`, which answers only requests made to this machine by a localhost name; another value, such as `0.0.0.0`, opens the preview to other machines. |
@@ -97,13 +98,15 @@ Put your `.avsc` files anywhere under the schema folder. Sub-folders are fine, a
 
 - **One top-level named type per file.** The top-level type must be a record, enum or fixed with a `name`. A `namespace` is optional; types without one are grouped under "(no namespace)" in the search box.
 - **Only top-level types appear in search.** Types defined inside another schema are reached through links on the parent's page. They can still be marked as favorites, and they appear under recently viewed.
-- **Each file must be self-contained**, as the Avro specification requires: every named type is defined in the file before it is used by name. There is no linking between files. If you write Avro IDL with imports, generate `.avsc` files from it and use those.
+- **Each file must be self-contained**, as the Avro specification requires: every named type is defined in the file before it is used by name. A name is never looked up in another file. If you write Avro IDL with imports, generate `.avsc` files from it and use those.
 
 Avro Docs displays schemas; it does not validate them. It reports only what stops a file from being shown properly, as warnings in the terminal:
 
 - A file that is not valid JSON, or whose top level is not a named type, is skipped.
 - A file that uses a type name it never defines is still listed, and that name is shown as plain text.
 - If two files define the same full name, the first one by file path is used.
+
+The "Referenced by" list on a type's page matches full names across files: it lists each record and field once, however many files hold a copy of that record. A record's references to itself are left out.
 
 A schema folder with no `.avsc` files in it also gives a warning, and a site with an empty list. Use `--strict` to make a build fail on warnings, for example in CI.
 
@@ -113,7 +116,9 @@ A schema folder with no `.avsc` files in it also gives a warning, and a site wit
 
 - The site uses relative URLs and hash-based routing (`/#/com.example.movies.titles.Title`), so it works at the root of a domain or under any sub-path, with no rewrite rules.
 - It must be served over HTTP. Opening `index.html` straight from disk does not work, because browsers block the requests that load the schema files.
-- The output holds the app, a copy of your schema files under `avro/`, and `schema-index.json`, which the app loads when it starts: the list of schemas, with the title, repository link and release label if you set them.
+- The output holds the app, a copy of your schema files under `avro/`, and two files made from them:
+  - `schema-index.json`, which the app loads when it starts: the list of schemas, with the title, repository link and release label if you set them, and whether the sidebar is hidden.
+  - `schema-references.json`, which the app loads when a type's page first needs it: the record fields that use each type.
 
 ### GitHub Pages
 
@@ -185,11 +190,11 @@ If Avro Docs is a dev dependency of the repository, replace the `npx` step with 
 | `doc` attributes | Rendered as Markdown |
 | Nested records | Expand in place through any mix of arrays, maps and nullable unions |
 | Recursive types | Supported, including records that refer to each other |
+| Aliases | Shown for types, on their pages, and for fields, under their names |
 
 Known limitations:
 
 - Only `.avsc` files are read. Avro IDL (`.avdl`) and protocol (`.avpr`) files are not.
-- `aliases` are accepted but not displayed.
 
 ## Working on Avro Docs itself
 
@@ -214,8 +219,8 @@ npm start
 
 How the pieces fit:
 
-- `src/` is the app, written in TypeScript with React and [Ant Design](https://ant.design/) and built with [Vite](https://vite.dev/) into `dist/app/`. It loads `schema-index.json` when it starts, and each schema file when its page is opened.
-- `bin/` is the command. It is bundled, together with the code in `src/schema/` that builds the schema list, into the single file `dist/cli.js`.
+- `src/` is the app, written in TypeScript with React and [Ant Design](https://ant.design/) and built with [Vite](https://vite.dev/) into `dist/app/`. It loads `schema-index.json` when it starts, each schema file when its page is opened, and `schema-references.json` once, when a type's page first needs it.
+- `bin/` is the command. It is bundled, together with the code in `src/schema/` that builds the schema list and the references, into the single file `dist/cli.js`.
 - Tests run with [Vitest](https://vitest.dev/). Pull requests are checked by `.github/workflows/ci.yml`, which runs lint, type-check, tests, a build and the package check. `.github/workflows/deploy.yml` publishes the demo to GitHub Pages on every push to `main`.
 
 ## Contributing

@@ -56,7 +56,7 @@ describe("SchemaSidebar", () => {
         expect(screen.getByRole("link", { name: "Title" })).toHaveAttribute("aria-current", "page");
     });
 
-    it("filters schemas by name, namespace, or kind and highlights matches", () => {
+    it("filters schemas by name or namespace and highlights matches", () => {
         renderSidebar("/com.example.movies.Title");
 
         fireEvent.change(screen.getByRole("searchbox", { name: "Filter schemas" }), { target: { value: "sha" } });
@@ -66,11 +66,11 @@ describe("SchemaSidebar", () => {
         expect(screen.queryByRole("link", { name: "Title" })).not.toBeInTheDocument();
         expect(screen.getByText("1 of 3")).toBeInTheDocument();
 
-        fireEvent.change(screen.getByRole("searchbox", { name: "Filter schemas" }), { target: { value: "" } });
-        fireEvent.click(screen.getByRole("button", { name: "Enum" }));
+        fireEvent.change(screen.getByRole("searchbox", { name: "Filter schemas" }), { target: { value: "MOVIES." } });
 
         expect(screen.getByRole("link", { name: "Genre" })).toBeInTheDocument();
-        expect(screen.queryByRole("link", { name: "Title" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("link", { name: "Sha256" })).not.toBeInTheDocument();
+        expect(screen.getByText("2 of 3")).toBeInTheDocument();
     });
 
     it("toggles individual namespace groups and Expand all / Collapse all", () => {

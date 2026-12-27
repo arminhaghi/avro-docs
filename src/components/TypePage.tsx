@@ -3,7 +3,6 @@ import { Segmented } from "antd";
 import { useEffect, useRef, useState, type JSX, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useSchemaIndex, useTabTitle } from "../context/data";
-import type { FieldReference } from "../schema/collect";
 import { resolveName } from "../schema/names";
 import { NamedDefinition, stringOrEmpty } from "../schema/types";
 import { recordVisit, SavedPage } from "../storage/savedPages";
@@ -14,6 +13,7 @@ import FavoriteButton from "./FavoriteButton";
 import JsonView from "./JsonView";
 import Markdown from "./Markdown";
 import PageTitle from "./PageTitle";
+import ReferencedBy from "./ReferencedBy";
 
 interface PropsType {
     definition: NamedDefinition;
@@ -21,8 +21,6 @@ interface PropsType {
     page: SavedPage;
     /** The type's schema as text: what the JSON view shows and what is copied. */
     json: string;
-    /** Record fields inside the same file that directly use this type. */
-    references?: FieldReference[];
     /** The documentation view of the type. */
     children: ReactNode;
 }
@@ -66,20 +64,8 @@ function readAliases(value: unknown): string[] {
     return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string" && item.length > 0) : [];
 }
 
-function referenceLink(ref: FieldReference, source: string): string {
-    const params = new URLSearchParams();
-    if (ref.recordFullName !== source) {
-        params.set("source", source);
-    }
-    if (ref.fieldName) {
-        params.set("field", ref.fieldName);
-    }
-    const qs = params.toString();
-    return `/${ref.recordFullName}${qs ? `?${qs}` : ""}`;
-}
-
 /** A type's page: what all kinds of type share, around the body of the chosen view. */
-const TypePage = ({ definition, page, json, references, children }: PropsType): JSX.Element => {
+const TypePage = ({ definition, page, json, children }: PropsType): JSX.Element => {
     const index = useSchemaIndex();
     // The view is part of the URL, so that it can be linked to and Back returns to the other one.
     const [searchParams, setSearchParams] = useSearchParams();
@@ -135,24 +121,7 @@ const TypePage = ({ definition, page, json, references, children }: PropsType): 
                     </p>
                 )}
             </div>
-            {isNested && source && references && references.length > 0 && (
-                <nav className="type-references" aria-label="Referenced by">
-                    <span className="type-references-label">Referenced by:</span>
-                    <ul className="type-references-list">
-                        {references.map(ref => (
-                            <li key={`${ref.recordFullName}.${ref.fieldName}`}>
-                                <Link
-                                    className="ref-link"
-                                    to={referenceLink(ref, source)}
-                                    title={`${ref.recordFullName}${ref.fieldName ? `.${ref.fieldName}` : ""}`}
-                                >
-                                    {ref.fieldName ? `${ref.recordName}.${ref.fieldName}` : ref.recordName}
-                                </Link>
-                            </li>
-                        ))}
-                    </ul>
-                </nav>
-            )}
+            <ReferencedBy fullName={definition.fullName} />
             {doc && (
                 <Collapsible lines={7} className="type-doc">
                     <Markdown text={doc} />

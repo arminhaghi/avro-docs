@@ -19,12 +19,6 @@ const kindShort: Record<NamedKind, string> = {
     fixed: "F",
 };
 
-const kindLabel: Record<NamedKind, string> = {
-    record: "Record",
-    enum: "Enum",
-    fixed: "Fixed",
-};
-
 function highlightMatch(text: string, needle: string): ReactNode {
     if (!needle) {
         return text;
@@ -52,7 +46,6 @@ const SchemaSidebar = ({ mobileOpen, onMobileClose, collapsed, onToggleCollapsed
 
     const [filter, setFilter] = useState("");
     const deferredFilter = useDeferredValue(filter);
-    const [kindFilter, setKindFilter] = useState<NamedKind | "all">("all");
     const [allOpenOverride, setAllOpenOverride] = useState<boolean | undefined>(undefined);
     const [groupOverrides, setGroupOverrides] = useState<ReadonlyMap<string, boolean>>(() => new Map());
     const [groupLimits, setGroupLimits] = useState<Record<string, number>>({});
@@ -62,17 +55,17 @@ const SchemaSidebar = ({ mobileOpen, onMobileClose, collapsed, onToggleCollapsed
     const activeEntry = activeFullName ? index.get(activeFullName) : undefined;
     const activeGroupKey = activeEntry ? (activeEntry.namespace || NO_NAMESPACE_LABEL) : undefined;
 
-    const { allGroups, commonPrefix, availableKinds, defaultOpenAll } = useMemo(
+    const { allGroups, commonPrefix, defaultOpenAll } = useMemo(
         () => buildSidebarData(index),
         [index],
     );
 
     const needle = deferredFilter.trim().toLowerCase();
-    const isFiltering = needle !== "" || kindFilter !== "all";
+    const isFiltering = needle !== "";
 
     const { groups, matchCount } = useMemo(
-        () => filterSidebarGroups(allGroups, deferredFilter, kindFilter),
-        [allGroups, deferredFilter, kindFilter],
+        () => filterSidebarGroups(allGroups, deferredFilter),
+        [allGroups, deferredFilter],
     );
 
     useEffect(() => {
@@ -192,29 +185,6 @@ const SchemaSidebar = ({ mobileOpen, onMobileClose, collapsed, onToggleCollapsed
                             value={filter}
                             onChange={event => setFilter(event.target.value)}
                         />
-                        {availableKinds.length > 1 && (
-                            <div className="sidebar-kind-filters" role="group" aria-label="Filter by schema kind">
-                                <button
-                                    type="button"
-                                    className={kindFilter === "all" ? "sidebar-kind-pill is-active" : "sidebar-kind-pill"}
-                                    aria-pressed={kindFilter === "all"}
-                                    onClick={() => setKindFilter("all")}
-                                >
-                                    All
-                                </button>
-                                {availableKinds.map(kind => (
-                                    <button
-                                        key={kind}
-                                        type="button"
-                                        className={kindFilter === kind ? "sidebar-kind-pill is-active" : "sidebar-kind-pill"}
-                                        aria-pressed={kindFilter === kind}
-                                        onClick={() => setKindFilter(kind)}
-                                    >
-                                        {kindLabel[kind]}
-                                    </button>
-                                ))}
-                            </div>
-                        )}
                         {(isFiltering || groups.length > 1) && (
                             <div className="sidebar-controls">
                                 {isFiltering ? (

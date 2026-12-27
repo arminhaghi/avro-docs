@@ -22,7 +22,7 @@ export interface SchemaFile {
 export const NO_NAMESPACE_LABEL = "(no namespace)";
 
 // Plain code unit order, so the output does not depend on the machine's locale.
-const compare = (a: string, b: string): number => a < b ? -1 : a > b ? 1 : 0;
+export const compare = (a: string, b: string): number => a < b ? -1 : a > b ? 1 : 0;
 
 export function buildIndex(files: SchemaFile[]): { entries: IndexEntry[]; warnings: string[] } {
     const entries = new Map<string, IndexEntry>();

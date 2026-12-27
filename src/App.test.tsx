@@ -20,6 +20,7 @@ const site = { title: "Film Database Schemas", repoUrl: "https://example.com/fil
 const files: { [name: string]: unknown } = {
     "Nomination.avsc": nomination,
     "List.avsc": ["not a named type"],
+    "schema-references.json": { references: {} },
 };
 
 const realFetch = window.fetch;

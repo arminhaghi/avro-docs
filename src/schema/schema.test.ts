@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { collectNamedTypes, findReferences, findUndefinedNames, toNamedDefinition } from "./collect";
+import { collectNamedTypes, fieldTypeNames, findUndefinedNames, toNamedDefinition } from "./collect";
 import { describeType, SchemaContext, TypeDescription } from "./describe";
 import { resolveName, resolveReference } from "./names";
 import { buildEnumRows, buildFieldRows, FieldRow } from "./rows";
@@ -131,31 +131,20 @@ describe("findUndefinedNames", () => {
     });
 });
 
-describe("findReferences", () => {
-    it("finds inline definitions and string references across arrays, maps, and nullable unions without transitivity", () => {
-        const schema = record("Top", [
-            field("direct", fixed("Hash")),
-            field("wrapped", array(["null", map("Hash")])),
-            field("nested", record("Child", [
-                field("digest", "Hash"),
-                field("twice", ["Hash", array("Hash")]),
-            ])),
-            field("other", record("Other", [
-                field("cross", "com.example.Hash"),
-            ], { namespace: "com.other" })),
-        ], { namespace: "com.example" });
+describe("fieldTypeNames", () => {
+    const names = (type: unknown) => Array.from(fieldTypeNames(type, "com.example"));
 
-        expect(findReferences(schema, "com.example.Hash")).toEqual([
-            { recordFullName: "com.example.Top", recordName: "Top", fieldName: "direct" },
-            { recordFullName: "com.example.Top", recordName: "Top", fieldName: "wrapped" },
-            { recordFullName: "com.example.Child", recordName: "Child", fieldName: "digest" },
-            { recordFullName: "com.example.Child", recordName: "Child", fieldName: "twice" },
-            { recordFullName: "com.other.Other", recordName: "Other", fieldName: "cross" },
-        ]);
+    it("finds names written as strings or inline, through arrays, maps, unions and wrappers", () => {
+        expect(names(["null", array(map(["Hash", "com.other.Hash", fixed("Inline")])), { type: "Wrapped" }]))
+            .toEqual(["com.example.Hash", "com.other.Hash", "com.example.Inline", "com.example.Wrapped"]);
     });
 
-    it("returns an empty list when nothing uses the type", () => {
-        expect(findReferences(record("Top", []), "com.example.Missing")).toEqual([]);
+    it("does not go into the fields of an inline record", () => {
+        expect(names(record("Child", [field("digest", "Hash")]))).toEqual(["com.example.Child"]);
+    });
+
+    it("finds nothing in primitives and logical types", () => {
+        expect(names(["null", "string", { type: "long", logicalType: "timestamp-millis" }, array("bytes")])).toEqual([]);
     });
 });
 
@@ -479,7 +468,7 @@ describe("sidebarGroups", () => {
         expect(shouldStartExpanded(10, 9)).toBe(false);
     });
 
-    it("builds display labels with common prefix stripped and filters by query and kind", () => {
+    it("builds display labels with common prefix stripped and filters by query", () => {
         const index = createSchemaIndex([
             { fullName: "com.example.movies.Title", namespace: "com.example.movies", name: "Title", type: "record", path: "Title.avsc" },
             { fullName: "com.example.movies.Genre", namespace: "com.example.movies", name: "Genre", type: "enum", path: "Genre.avsc" },
@@ -489,13 +478,12 @@ describe("sidebarGroups", () => {
 
         const data = buildSidebarData(index);
         expect(data.commonPrefix).toBe("com.example");
-        expect(data.availableKinds).toEqual(["record", "enum", "fixed"]);
         expect(data.defaultOpenAll).toBe(true);
         expect(data.allGroups.map(g => g.displayLabel)).toEqual(["movies", "common", "(no namespace)"]);
 
-        expect(filterSidebarGroups(data.allGroups, "", "enum")).toMatchObject({ matchCount: 1 });
-        expect(filterSidebarGroups(data.allGroups, "sha", "all")).toMatchObject({ matchCount: 1 });
-        expect(filterSidebarGroups(data.allGroups, "sha", "record")).toMatchObject({ matchCount: 0 });
+        expect(filterSidebarGroups(data.allGroups, "")).toMatchObject({ matchCount: 4 });
+        expect(filterSidebarGroups(data.allGroups, " SHA ")).toMatchObject({ matchCount: 1 });
+        expect(filterSidebarGroups(data.allGroups, "nothing")).toEqual({ groups: [], matchCount: 0 });
     });
 });
 

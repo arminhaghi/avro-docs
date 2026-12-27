@@ -1,5 +1,6 @@
 import * as fs from "node:fs";
 import path from "node:path";
+import { buildReferences } from "../src/schema/references";
 import { buildIndex, IndexEntry, SchemaFile } from "../src/schema/schemaIndex";
 import type { SiteInfo } from "../src/schema/siteInfo";
 import { CommandError } from "./command";
@@ -94,6 +95,11 @@ export function indexJson(entries: IndexEntry[], { title, repoUrl, release, side
         sidebar: sidebar === false ? false : undefined,
         schemas: entries,
     }, null, 2)}\n`;
+}
+
+/** Compact, unlike the index: it can be far larger, and only the app reads it. */
+export function referencesJson({ files, entries }: Pick<Schemas, "files" | "entries">): string {
+    return `${JSON.stringify(buildReferences(files, entries))}\n`;
 }
 
 /** Prints warnings, but not the same ones twice in a row: a server reads the schemas many times. */

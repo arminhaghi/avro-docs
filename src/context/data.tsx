@@ -1,6 +1,7 @@
 import { Spin } from "antd";
 import { createContext, use, useEffect, useLayoutEffect, useState, type JSX, type ReactNode } from "react";
 import ErrorMessage from "../components/ErrorMessage";
+import { readReferences, References } from "../schema/references";
 import { createSchemaIndex, readSchemaIndex, SchemaIndex } from "../schema/schemaIndex";
 import { DEFAULT_TITLE, SiteInfo } from "../schema/siteInfo";
 
@@ -33,6 +34,61 @@ export function useTabTitle(page: string): void {
 }
 
 const INDEX_FILE = "schema-index.json";
+const REFERENCES_FILE = "schema-references.json";
+
+// Per index instance, so the file is fetched once per load of the site, and only if a page asks for it.
+const referenceRequests = new WeakMap<SchemaIndex, Promise<References>>();
+const loadedReferences = new WeakMap<SchemaIndex, References>();
+
+async function fetchReferences(): Promise<References> {
+    const response = await fetch(`${import.meta.env.BASE_URL}${REFERENCES_FILE}`, { cache: "no-cache" });
+    if (!response.ok) {
+        throw new Error(`${REFERENCES_FILE} was not found (HTTP ${response.status}).`);
+    }
+    const references = readReferences(await response.json());
+    if (!references) {
+        throw new Error(`${REFERENCES_FILE} is not a list of references.`);
+    }
+    return references;
+}
+
+function requestReferences(index: SchemaIndex): Promise<References> {
+    let request = referenceRequests.get(index);
+    if (!request) {
+        request = fetchReferences().then(references => {
+            loadedReferences.set(index, references);
+            return references;
+        }, error => {
+            // Forgotten, so that the next page tries again.
+            referenceRequests.delete(index);
+            console.error(error);
+            throw error;
+        });
+        referenceRequests.set(index, request);
+    }
+    return request;
+}
+
+/** Which fields use each type: undefined while it loads. Never holds up the page that asks. */
+export function useReferences(): References | "failed" | undefined {
+    const index = useSchemaIndex();
+    // Already loaded references are there from the first render, so the page does not move under the reader.
+    const [references, setReferences] = useState<References | "failed" | undefined>(() => loadedReferences.get(index));
+
+    useEffect(() => {
+        // The request is shared, so it is not aborted when one page goes.
+        let ignore = false;
+        requestReferences(index).then(
+            loaded => !ignore && setReferences(loaded),
+            () => !ignore && setReferences("failed"),
+        );
+        return () => {
+            ignore = true;
+        };
+    }, [index]);
+
+    return references;
+}
 
 type LoadState =
     | { status: "loading" }

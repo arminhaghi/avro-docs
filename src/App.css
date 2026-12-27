@@ -210,42 +210,6 @@
   outline-offset: 0;
 }
 
-.sidebar-kind-filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-
-.sidebar-kind-pill {
-  padding: 2px 8px;
-  border: 1px solid #e2e8f0;
-  border-radius: 999px;
-  background: #f1f5f9;
-  color: #334155;
-  font: inherit;
-  font-size: 11px;
-  font-weight: 500;
-  line-height: 18px;
-  cursor: pointer;
-}
-
-.sidebar-kind-pill:hover {
-  border-color: #cbd5e1;
-  background: #e2e8f0;
-  color: #0f172a;
-}
-
-.sidebar-kind-pill.is-active {
-  border-color: var(--readable-blue);
-  background: var(--readable-blue);
-  color: #ffffff;
-}
-
-.sidebar-kind-pill:focus-visible {
-  outline: 2px solid var(--readable-blue);
-  outline-offset: 1px;
-}
-
 .sidebar-controls {
   display: flex;
   align-items: center;
@@ -766,9 +730,38 @@ a.doc-link:focus-visible,
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+  min-width: 0;
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+/* The button that opens a long list sits in the row of the section, without the gap it has under a block. */
+.type-references .collapsible-toggle {
+  margin-top: 0;
+  text-align: left;
+}
+
+/* A row of its own under the button. */
+.type-references-groups {
+  display: flex;
+  flex-direction: column;
+  flex-basis: 100%;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+
+.type-references-namespace {
+  margin-bottom: 4px;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.type-references-error {
+  color: var(--text-muted);
 }
 
 a.ref-link {
@@ -782,6 +775,7 @@ a.ref-link {
   font-size: 12px;
   text-decoration: underline;
   text-underline-offset: 2px;
+  overflow-wrap: anywhere;
 }
 
 a.ref-link:is(:hover, :active, :focus-visible) {
@@ -1252,28 +1246,6 @@ a.ref-link:focus-visible {
   margin-bottom: 10px;
 }
 
-.record-filter-input {
-  flex: 0 1 260px;
-  min-width: 160px;
-  padding: 5px 10px;
-  border: 1px solid #cbd5e1;
-  border-radius: 6px;
-  background: #ffffff;
-  color: #0f172a;
-  font: inherit;
-  font-size: 13px;
-}
-
-.record-filter-input::placeholder {
-  color: #64748b;
-}
-
-.record-filter-input:focus-visible {
-  border-color: var(--readable-blue);
-  outline: 2px solid rgba(9, 88, 217, 0.2);
-  outline-offset: 0;
-}
-
 .record-field-count {
   color: var(--text-muted);
   font-size: 13px;
@@ -1647,41 +1619,20 @@ a.ref-link:focus-visible {
   color: #f8fafc;
 }
 
-:root[data-theme="dark"] .sidebar-filter-input,
-:root[data-theme="dark"] .record-filter-input {
+:root[data-theme="dark"] .sidebar-filter-input {
   border-color: #334155;
   background: #111827;
   color: #f1f5f9;
 }
 
-:root[data-theme="dark"] .sidebar-filter-input::placeholder,
-:root[data-theme="dark"] .record-filter-input::placeholder {
+:root[data-theme="dark"] .sidebar-filter-input::placeholder {
   color: #94a3b8;
 }
 
-:root[data-theme="dark"] .sidebar-filter-input:focus-visible,
-:root[data-theme="dark"] .record-filter-input:focus-visible {
+:root[data-theme="dark"] .sidebar-filter-input:focus-visible {
   border-color: var(--readable-blue);
   background: #0f172a;
   outline-color: rgba(96, 165, 250, 0.3);
-}
-
-:root[data-theme="dark"] .sidebar-kind-pill {
-  border-color: #334155;
-  background: #1e293b;
-  color: #cbd5e1;
-}
-
-:root[data-theme="dark"] .sidebar-kind-pill:hover {
-  border-color: #475569;
-  background: #334155;
-  color: #f8fafc;
-}
-
-:root[data-theme="dark"] .sidebar-kind-pill.is-active {
-  border-color: #38bdf8;
-  background: #0369a1;
-  color: #ffffff;
 }
 
 :root[data-theme="dark"] .sidebar-groups-toggle:hover,

@@ -49,13 +49,12 @@ const options = {
     title: { type: "string" },
     "repo-url": { type: "string" },
     release: { type: "string" },
-    sidebar: { type: "boolean" },
     "no-sidebar": { type: "boolean" },
     help: { type: "boolean", short: "h" },
     version: { type: "boolean", short: "v" },
 } as const;
 
-const siteOptions = ["title", "repo-url", "release", "sidebar", "no-sidebar"];
+const siteOptions = ["title", "repo-url", "release", "no-sidebar"];
 const commandOptions: Record<string, string[] | undefined> = {
     build: ["schemas", "out", "strict", ...siteOptions],
     serve: ["schemas", "port", "host", ...siteOptions],
@@ -133,9 +132,6 @@ export async function main(argv: string[], io: Io): Promise<number> {
         if (problem) {
             return usageError(`Option '--${name}' ${problem}.`);
         }
-    }
-    if (values.sidebar && values["no-sidebar"]) {
-        return usageError("Options '--sidebar' and '--no-sidebar' cannot be used together.");
     }
     const site: SiteInfo = {
         title: checked.title.value,

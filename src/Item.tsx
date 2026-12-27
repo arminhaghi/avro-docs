@@ -8,7 +8,7 @@ import Record from "./components/Record";
 import SchemaError from "./components/SchemaError";
 import TypePage from "./components/TypePage";
 import { useSchemaIndex } from "./context/data";
-import { collectNamedTypes, findReferences, toNamedDefinition } from "./schema/collect";
+import { collectNamedTypes, toNamedDefinition } from "./schema/collect";
 import { SchemaIndex, schemaUrl } from "./schema/schemaIndex";
 import { standaloneSchema } from "./schema/standalone";
 
@@ -51,14 +51,10 @@ function readSchema(schema: unknown, { item, source }: PageProps) {
     const definition = source ? definitions.get(item) : topLevel;
     // The whole file for its top-level type; a nested type as a schema of its own.
     const shown = definition && (definition.schema === schema ? schema : standaloneSchema(schema, definition.fullName));
-    const references = definition
-        ? findReferences(schema, definition.fullName).filter(ref => ref.recordFullName !== definition.fullName)
-        : [];
     return {
         definition,
         json: JSON.stringify(shown, null, 2),
         context: { sourceName: source ?? item, definitions },
-        references,
     };
 }
 
@@ -127,7 +123,7 @@ const SchemaPage = ({ item, source }: PageProps): JSX.Element => {
         return <SchemaError message={UNREADABLE} detail={`${path} does not define a named type.`} />;
     }
 
-    const { definition, context, json, references } = page;
+    const { definition, context, json } = page;
     if (!definition) {
         return <SchemaError message={NOT_FOUND} detail={`${item} is not defined in ${path}.`} />;
     }
@@ -142,7 +138,7 @@ const SchemaPage = ({ item, source }: PageProps): JSX.Element => {
         }
     };
     const saved = { fullName: item, source, kind: definition.kind };
-    return <TypePage definition={definition} page={saved} json={json} references={references}>{body()}</TypePage>;
+    return <TypePage definition={definition} page={saved} json={json}>{body()}</TypePage>;
 };
 
 const Item = (): JSX.Element => {

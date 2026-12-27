@@ -1,9 +1,9 @@
 import * as fs from "node:fs";
 import path from "node:path";
 import type { SiteInfo } from "../src/schema/siteInfo";
-import { CommandError, COMMAND, INDEX_FILE } from "./command";
+import { CommandError, COMMAND, INDEX_FILE, REFERENCES_FILE } from "./command";
 import { withTitle } from "./page";
-import { assertSchemaFolder, indexJson, isSameFile, loadSchemas, statIfPresent } from "./schemaFiles";
+import { assertSchemaFolder, indexJson, isSameFile, loadSchemas, referencesJson, statIfPresent } from "./schemaFiles";
 
 export interface BuildOptions {
     schemaFolder: string;
@@ -62,15 +62,17 @@ export function buildSite({ schemaFolder, outFolder, appFolder, site = {} }: Bui
     checkOutputFolder(outFolder, schemaFolder);
     // Read before anything is written, so that a failure here leaves the output folder as it was.
     const { files, entries, warnings } = loadSchemas(schemaFolder, outFolder);
+    const references = referencesJson({ files, entries });
 
     fs.mkdirSync(outFolder, { recursive: true });
     // What an earlier build wrote and this one may not. Anything else, such as a CNAME file, stays.
-    for (const name of ["avro", "assets", INDEX_FILE]) {
+    for (const name of ["avro", "assets", INDEX_FILE, REFERENCES_FILE]) {
         fs.rmSync(path.join(outFolder, name), { recursive: true, force: true });
     }
     // These two mark the folder as an output, so they go first: a build that stops part way can be run again.
     fs.writeFileSync(path.join(outFolder, "index.html"), withTitle(fs.readFileSync(appPage, "utf8"), site.title));
     fs.writeFileSync(path.join(outFolder, INDEX_FILE), indexJson(entries, site));
+    fs.writeFileSync(path.join(outFolder, REFERENCES_FILE), references);
     // The page is written above, with its title.
     fs.cpSync(appFolder, outFolder, { recursive: true, filter: source => path.resolve(source) !== path.resolve(appPage) });
     for (const file of files) {

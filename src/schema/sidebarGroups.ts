@@ -1,5 +1,4 @@
 import { groupByNamespace, type IndexEntry, type SchemaIndex } from "./schemaIndex";
-import type { NamedKind } from "./types";
 
 /** Small catalogs open every namespace by default; larger ones start collapsed except the active one. */
 export const AUTO_EXPAND_MAX_SCHEMAS = 25;
@@ -7,8 +6,6 @@ export const AUTO_EXPAND_MAX_GROUPS = 8;
 
 /** Maximum rows rendered per open namespace before revealing the rest on demand. */
 export const GROUP_PAGE_SIZE = 50;
-
-const CANONICAL_KINDS: NamedKind[] = ["record", "enum", "fixed"];
 
 export interface SidebarGroup {
     key: string;
@@ -20,7 +17,6 @@ export interface SidebarGroup {
 export interface SidebarData {
     allGroups: SidebarGroup[];
     commonPrefix: string;
-    availableKinds: NamedKind[];
     defaultOpenAll: boolean;
 }
 
@@ -57,15 +53,7 @@ export function shouldStartExpanded(schemaCount: number, groupCount: number): bo
 
 export function buildSidebarData(index: SchemaIndex): SidebarData {
     const rawGroups = groupByNamespace(index);
-    const presentKinds = new Set<NamedKind>();
-    const namespaces: string[] = [];
-
-    index.forEach(entry => {
-        presentKinds.add(entry.type);
-        namespaces.push(entry.namespace);
-    });
-
-    const commonPrefix = commonNamespacePrefix(namespaces);
+    const commonPrefix = commonNamespacePrefix(Array.from(index.values(), entry => entry.namespace));
     const prefixDot = commonPrefix ? `${commonPrefix}.` : "";
 
     const allGroups: SidebarGroup[] = rawGroups.map(group => ({
@@ -80,7 +68,6 @@ export function buildSidebarData(index: SchemaIndex): SidebarData {
     return {
         allGroups,
         commonPrefix,
-        availableKinds: CANONICAL_KINDS.filter(kind => presentKinds.has(kind)),
         defaultOpenAll: shouldStartExpanded(index.size, allGroups.length),
     };
 }
@@ -88,10 +75,9 @@ export function buildSidebarData(index: SchemaIndex): SidebarData {
 export function filterSidebarGroups(
     allGroups: SidebarGroup[],
     query: string,
-    kind: NamedKind | "all",
 ): { groups: SidebarGroup[]; matchCount: number } {
     const needle = query.trim().toLowerCase();
-    if (!needle && kind === "all") {
+    if (!needle) {
         return {
             groups: allGroups,
             matchCount: allGroups.reduce((total, group) => total + group.entries.length, 0),
@@ -101,10 +87,7 @@ export function filterSidebarGroups(
     let matchCount = 0;
 
     for (const group of allGroups) {
-        const entries = group.entries.filter(entry =>
-            (kind === "all" || entry.type === kind)
-            && (!needle || entry.fullName.toLowerCase().includes(needle)),
-        );
+        const entries = group.entries.filter(entry => entry.fullName.toLowerCase().includes(needle));
         if (entries.length > 0) {
             groups.push({ ...group, entries });
             matchCount += entries.length;
