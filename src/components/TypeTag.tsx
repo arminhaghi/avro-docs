@@ -5,19 +5,22 @@ import type { TypeDescription } from "../schema/describe";
 import BreakableName from "./BreakableName";
 import { tagAppearance } from "./tagAppearance";
 
-const TypeTag = ({ type }: { type: TypeDescription }): JSX.Element => (
-    <Tooltip title={type.tooltip} mouseEnterDelay={0.4} styles={{ root: { maxWidth: 360 } }}>
-        <Tag {...tagAppearance(type.kind)}>
-            {type.parts.map((part, i) => (
-                <Fragment key={i}>
-                    {part.link
-                        ? <Link to={part.link}><BreakableName name={part.text} /></Link>
-                        : <BreakableName name={part.text} />}
-                </Fragment>
-            ))}
-        </Tag>
-    </Tooltip>
-);
+const TypeTag = ({ type }: { type: TypeDescription }): JSX.Element => {
+    const hasLink = type.parts.some(part => part.link);
+    return (
+        <Tooltip title={type.tooltip} mouseEnterDelay={0.4} trigger={["hover", "focus"]} styles={{ root: { maxWidth: 360 } }}>
+            <Tag {...tagAppearance(type.kind)} tabIndex={!hasLink && type.tooltip ? 0 : undefined}>
+                {type.parts.map((part, i) => (
+                    <Fragment key={i}>
+                        {part.link
+                            ? <Link to={part.link}><BreakableName name={part.text} /></Link>
+                            : <BreakableName name={part.text} />}
+                    </Fragment>
+                ))}
+            </Tag>
+        </Tooltip>
+    );
+};
 
 /** A union is shown as one tag per branch; any other type as a single tag. */
 const TypeTags = ({ type }: { type: TypeDescription }): JSX.Element => (

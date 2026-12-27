@@ -14,11 +14,14 @@ export interface EnumRow {
 export interface FieldRow {
     key: string;
     name: string;
+    aliases?: string[];
     type: TypeDescription;
     defaultValue: string;
     doc: string;
-    /** Set when the field's type is an enum defined in this file. */
+    /** Set when the field's type comes down to an enum defined in this file. */
     enumRows?: EnumRow[];
+    /** Documentation of that enum, if any. */
+    enumDoc?: string;
     /** Fields of the record the field's type comes down to; shown as an expandable nested table. */
     children?: FieldRow[];
 }
@@ -50,23 +53,30 @@ function definitionOf(type: unknown, namespace: string, context: SchemaContext):
 
 const isNull = (type: unknown): boolean => type === "null" || (isObject(type) && type.type === "null");
 
-/** The single record left after unwrapping arrays, maps and unions with null, if there is one. */
-function nestedRecord(type: unknown, namespace: string, context: SchemaContext): NamedDefinition | undefined {
+/** The single named type left after unwrapping arrays, maps and unions with null, if there is one. */
+function nestedNamed(type: unknown, namespace: string, context: SchemaContext): NamedDefinition | undefined {
     if (Array.isArray(type)) {
         const branches = type.filter(branch => !isNull(branch));
-        return branches.length === 1 ? nestedRecord(branches[0], namespace, context) : undefined;
+        return branches.length === 1 ? nestedNamed(branches[0], namespace, context) : undefined;
     }
     if (isObject(type) && !toNamedDefinition(type, namespace)) {
         const inner = type.type === "array" ? type.items : type.type === "map" ? type.values : type.type;
-        return nestedRecord(inner, namespace, context);
+        return nestedNamed(inner, namespace, context);
     }
-    const definition = definitionOf(type, namespace, context);
-    return definition?.kind === "record" ? definition : undefined;
+    return definitionOf(type, namespace, context);
 }
 
 /** Whether any of the fields, or of the fields nested in them, has a default. */
 export const hasDefault = (rows: FieldRow[]): boolean =>
     rows.some(row => row.defaultValue !== "" || hasDefault(row.children ?? []));
+
+function aliasesOf(value: unknown): string[] | undefined {
+    if (!Array.isArray(value)) {
+        return undefined;
+    }
+    const names = value.filter((item): item is string => typeof item === "string" && item.length > 0);
+    return names.length ? names : undefined;
+}
 
 /** Table rows for the fields of a record. Does not modify the schema. */
 export function buildFieldRows(record: NamedDefinition, context: SchemaContext): FieldRow[] {
@@ -75,19 +85,21 @@ export function buildFieldRows(record: NamedDefinition, context: SchemaContext):
         fieldsOf(current).map((field, index) => {
             const name = stringOrEmpty(field.name);
             const key = `${parentKey}${name}-${index}`;
-            const direct = definitionOf(field.type, current.namespace, context);
-            const nested = nestedRecord(field.type, current.namespace, context);
-            const children = nested && !ancestors.has(nested.fullName)
+            const nested = nestedNamed(field.type, current.namespace, context);
+            const isEnum = nested?.kind === "enum";
+            const children = nested?.kind === "record" && !ancestors.has(nested.fullName)
                 ? build(nested, new Set(Array.from(ancestors).concat(nested.fullName)), `${key}/`)
                 : [];
 
             return {
                 key,
                 name,
+                aliases: aliasesOf(field.aliases),
                 type: describeType(field.type, current.namespace, context),
                 defaultValue: field.default === undefined ? "" : JSON.stringify(field.default),
                 doc: stringOrEmpty(field.doc),
-                enumRows: direct?.kind === "enum" ? buildEnumRows(direct) : undefined,
+                enumRows: isEnum ? buildEnumRows(nested) : undefined,
+                enumDoc: isEnum ? stringOrEmpty(nested.schema.doc) || undefined : undefined,
                 children: children.length ? children : undefined,
             };
         });

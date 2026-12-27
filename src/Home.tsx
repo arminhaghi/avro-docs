@@ -5,12 +5,14 @@ import { Favorites, RecentlyViewed } from "./components/HomeSections";
 import SchemaSearch from "./components/SchemaSearch";
 import SiteDetails, { hasSiteDetails } from "./components/SiteDetails";
 import { useSchemaIndex, useSiteInfo } from "./context/data";
+import { groupByNamespace } from "./schema/schemaIndex";
 import { DEFAULT_TITLE } from "./schema/siteInfo";
 
 const Home = (): JSX.Element => {
     const { Content } = Layout;
     const index = useSchemaIndex();
     const site = useSiteInfo();
+    const namespaceCount = groupByNamespace(index).length;
 
     return (
         <Layout className="home">
@@ -32,6 +34,9 @@ const Home = (): JSX.Element => {
                             size="large"
                             autoFocus
                         />
+                        <p className="home-stats">
+                            {index.size} {index.size === 1 ? "schema" : "schemas"} across {namespaceCount} {namespaceCount === 1 ? "namespace" : "namespaces"}
+                        </p>
                         <Favorites />
                         <RecentlyViewed />
                     </>

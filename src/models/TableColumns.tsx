@@ -1,4 +1,4 @@
-import { Badge, type TableColumnsType } from "antd";
+import type { TableColumnsType } from "antd";
 import type { JSX } from "react";
 import BreakableName from "../components/BreakableName";
 import Collapsible from "../components/Collapsible";
@@ -19,26 +19,33 @@ const DefaultValue = ({ value }: { value: string }): JSX.Element => (
  * stylesheet sets each variable to what its share comes to at that point, so that the column stops growing.
  * Documentation has what the others leave.
  */
-export const RecordColumns: TableColumnsType<Omit<FieldRow, "children" | "enumRows">> = [
+export const RecordColumns: TableColumnsType<Omit<FieldRow, "children" | "enumRows" | "enumDoc">> = [
     {
         title: "Name",
         dataIndex: "name",
         key: "name",
         width: "var(--record-name-width, 20%)",
-        render: (name: string): JSX.Element => <span className="field-name"><BreakableName name={name} /></span>,
+        render: (name: string, row): JSX.Element => (
+            <div className="field-name-wrap">
+                <span className="field-name"><BreakableName name={name} /></span>
+                {row.aliases?.length ? (
+                    <span className="field-aliases">aka {row.aliases.join(", ")}</span>
+                ) : null}
+            </div>
+        ),
     },
     {
         title: "Data type",
         dataIndex: "type",
         key: "type",
-        width: "var(--record-type-width, 19%)",
+        width: "var(--record-type-width, 23%)",
         render: (type: TypeDescription): JSX.Element => <TypeTags type={type} />,
     },
     {
         title: "Default",
         dataIndex: "defaultValue",
         key: "default",
-        width: "var(--record-default-width, 24%)",
+        width: "var(--record-default-width, 18%)",
         render: (value: string) => value && <DefaultValue value={value} />,
     },
     {
@@ -59,10 +66,10 @@ export const EnumColumns: TableColumnsType<EnumRow> = [
         dataIndex: "option",
         key: "option",
         render: (option: EnumRow["option"]): JSX.Element => (
-            <>
+            <span className="enum-symbol-row">
                 <span className="symbol-name"><BreakableName name={option.title} /></span>
-                {option.default ? <Badge offset={[40, 0]} count="default" style={{ backgroundColor: "var(--readable-blue)" }} /> : null}
-            </>
+                {option.default ? <span className="enum-default-badge">default</span> : null}
+            </span>
         ),
     },
 ];

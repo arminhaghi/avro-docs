@@ -1,3 +1,4 @@
+import { MenuOutlined } from "@ant-design/icons";
 import { Layout } from "antd";
 import type { JSX } from "react";
 import { Link } from "react-router";
@@ -6,12 +7,28 @@ import { useSiteInfo } from "../context/data";
 import { DEFAULT_TITLE } from "../schema/siteInfo";
 import SchemaSearch from "./SchemaSearch";
 
-const AppHeader = (): JSX.Element => {
+interface PropsType {
+    onOpenSidebar?: () => void;
+    sidebarOpen?: boolean;
+}
+
+const AppHeader = ({ onOpenSidebar, sidebarOpen }: PropsType): JSX.Element => {
     const { Header } = Layout;
     const { title = DEFAULT_TITLE } = useSiteInfo();
 
     return (
         <Header className="app-header" style={{ backgroundColor: "#00092D" }} >
+            {onOpenSidebar && (
+                <button
+                    type="button"
+                    className="app-sidebar-toggle"
+                    aria-label="Browse schemas"
+                    aria-expanded={sidebarOpen}
+                    onClick={onOpenSidebar}
+                >
+                    <MenuOutlined aria-hidden />
+                </button>
+            )}
             <Link to="/" className="app-home-link">
                 {/* A long title is cut off on screen, so it is also here in full. */}
                 <h1 className="app-title" title={title}>
@@ -19,7 +36,7 @@ const AppHeader = (): JSX.Element => {
                     <span className="app-title-text">{title}</span>
                 </h1>
             </Link>
-            <SchemaSearch className="app-header-search" placeholder="Select a schema" />
+            <SchemaSearch className="app-header-search" placeholder="Search schemas (/)" shortcut />
         </Header>
     );
 };

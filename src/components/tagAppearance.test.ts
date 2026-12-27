@@ -34,12 +34,15 @@ const contrast = (one: string, other: string): number => {
 describe("tag colours", () => {
     const tokens = theme.getDesignToken() as unknown as { [name: string]: string };
 
-    // As antd draws them: white on a solid tag; on an outlined one the hue's seventh shade on its first.
+    // As antd draws them: white on a solid tag; on an outlined one the hue's seventh shade on its first, unless overridden.
     it.each(kinds)("can be read for %s", kind => {
         const { color, variant, style } = tagAppearance(kind);
         const [text, fill] = variant === "solid"
             ? ["#ffffff", color!]
-            : [(style as { color?: string } | undefined)?.color ?? tokens[`${color}7`], tokens[`${color}1`]];
+            : [
+                (style as { color?: string } | undefined)?.color ?? tokens[`${color}7`],
+                (style as { backgroundColor?: string } | undefined)?.backgroundColor ?? tokens[`${color}1`],
+            ];
 
         expect(contrast(text, fill)).toBeGreaterThanOrEqual(4.5);
     });

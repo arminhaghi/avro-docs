@@ -30,6 +30,14 @@ const textColors: { [color: string]: string | undefined } = {
 
 /** Colour of the tag for a kind of type. antd's preset colours are outlined; grey is solid. */
 export function tagAppearance(kind: TypeKind): Pick<TagProps, "color" | "variant" | "style"> {
+    if (kind === "null") {
+        // Nullable unions are routine in Avro, so null sits back as a quiet neutral pill instead of alarm red.
+        return {
+            color: "default",
+            variant: "outlined",
+            style: { color: "#475569", backgroundColor: "#f1f5f9", borderColor: "#cbd5e1" },
+        };
+    }
     const color = tagColors[kind];
     const text = textColors[color];
     return { color, variant: color === GREY ? "solid" : "outlined", style: text ? { color: text } : undefined };

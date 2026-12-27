@@ -85,9 +85,15 @@ export function loadSchemas(folder: string, skip?: string): Schemas {
     return { files, entries, warnings };
 }
 
-export function indexJson(entries: IndexEntry[], { title, repoUrl, release }: SiteInfo = {}): string {
+export function indexJson(entries: IndexEntry[], { title, repoUrl, release, sidebar }: SiteInfo = {}): string {
     // A key without a value is not written, so the file only has what was set.
-    return `${JSON.stringify({ title, repoUrl, release, schemas: entries }, null, 2)}\n`;
+    return `${JSON.stringify({
+        title,
+        repoUrl,
+        release,
+        sidebar: sidebar === false ? false : undefined,
+        schemas: entries,
+    }, null, 2)}\n`;
 }
 
 /** Prints warnings, but not the same ones twice in a row: a server reads the schemas many times. */

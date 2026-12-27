@@ -60,10 +60,14 @@ const open = (box: "home" | "header", path = "/") => {
 };
 
 /** The headings and names in the list, from the top. */
-const listed = () => Array.from(document.querySelectorAll(".ant-select-item"), item => item.textContent);
+const listed = () => Array.from(document.querySelectorAll(".ant-select-item"), item =>
+    item.querySelector(".search-option-name")?.textContent ?? item.textContent);
 
 /** The name in the option that the arrow keys and Enter act on. */
-const highlighted = () => document.querySelector(".ant-select-item-option-active")?.textContent;
+const highlighted = () => {
+    const active = document.querySelector(".ant-select-item-option-active");
+    return active?.querySelector(".search-option-name")?.textContent ?? active?.textContent;
+};
 
 describe.each([
     ["home page", "home", "/"],
@@ -174,5 +178,25 @@ describe("header search box", () => {
 
         expect(search.path()).toBe("/");
         expect(search.input()).toHaveValue("");
+    });
+
+    it("does not show a raw full name for a nested type", () => {
+        const search = open("header", "/com.example.movies.NestedType");
+
+        expect(search.input()).toHaveValue("");
+        expect(screen.queryByText("com.example.movies.NestedType")).not.toBeInTheDocument();
+    });
+
+    it("focuses on / outside editable fields and on Cmd/Ctrl+K", () => {
+        const search = open("header", "/com.example.movies.Movie");
+
+        expect(search.input()).not.toHaveFocus();
+        fireEvent.keyDown(document.body, { key: "/" });
+        expect(search.input()).toHaveFocus();
+
+        search.input().blur();
+        expect(search.input()).not.toHaveFocus();
+        fireEvent.keyDown(document.body, { key: "k", ctrlKey: true });
+        expect(search.input()).toHaveFocus();
     });
 });

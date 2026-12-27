@@ -149,13 +149,24 @@ describe("Item", () => {
     it("reloads when only the source parameter changes", async () => {
         const go = open("/com.example.AHash?source=com.example.A");
         await requests[0].reply(found(schema("A", "fieldOfA")));
-        expect(screen.getByText("Size 8")).toBeInTheDocument();
+        expect(screen.getByText("8 bytes")).toBeInTheDocument();
 
         await go("/com.example.AHash?source=com.example.B");
         await requests[1].reply(found(schema("B", "fieldOfB")));
 
-        expect(screen.queryByText("Size 8")).not.toBeInTheDocument();
+        expect(screen.queryByText("8 bytes")).not.toBeInTheDocument();
         expect(screen.getByText("com.example.AHash is not defined in files/B.avsc.")).toBeInTheDocument();
+    });
+
+    it("reuses a cached schema file when navigating between types defined in it", async () => {
+        const go = open("/com.example.A");
+        await requests[0].reply(found(schema("A", "fieldOfA")));
+
+        await go("/com.example.AHash?source=com.example.A");
+
+        expect(requests).toHaveLength(1);
+        expect(screen.getByText("8 bytes")).toBeInTheDocument();
+        expect(screen.getByRole("navigation", { name: "Schema location" })).toHaveTextContent("Defined in A");
     });
 
     it("says when the source file is not in the index", () => {
@@ -273,7 +284,7 @@ describe("Record table layout", () => {
         expect(headers()).toEqual(["Name", "Data type", "Default", "Documentation"]);
         // Documentation has no width of its own: it takes the rest.
         expect(columnWidths()).toEqual([
-            "var(--record-name-width, 20%)", "var(--record-type-width, 19%)", "var(--record-default-width, 24%)",
+            "var(--record-name-width, 20%)", "var(--record-type-width, 23%)", "var(--record-default-width, 18%)",
         ]);
     });
 
@@ -302,7 +313,7 @@ describe("Record table layout", () => {
         await show([child([{ name: "inner", type: "int" }]), colour]);
 
         expect(headers()).toEqual(["Name", "Data type", "Documentation"]);
-        expect(columnWidths()).toEqual(["var(--record-name-width, 20%)", "var(--record-type-width, 19%)"]);
+        expect(columnWidths()).toEqual(["var(--record-name-width, 20%)", "var(--record-type-width, 23%)"]);
 
         expand("colour");
 
@@ -457,6 +468,8 @@ describe("JSON view", () => {
         await load("/com.example.Child?source=com.example.A&view=json");
 
         expect(shownJson()).toBe(pretty(childSchema));
+        expect(screen.getByText(/Standalone schema extracted from/)).toHaveTextContent("Standalone schema extracted from A.");
+        expect(document.querySelector(".json-key")).not.toBeNull();
 
         choose("Docs");
         expect(url).toBe("/com.example.Child?source=com.example.A");
@@ -504,15 +517,17 @@ describe("Copy schema", () => {
 
         await act(async () => click("Copy schema"));
 
-        expect(screen.getByRole("button", { name: "Copied" })).toBeInTheDocument();
-        expect(screen.getByRole("status")).toHaveTextContent("Schema copied to the clipboard");
+        const copiedButton = screen.getByRole("button", { name: "Copied" });
+        const status = copiedButton.parentElement!.querySelector("[role=\"status\"]")!;
+        expect(copiedButton).toBeInTheDocument();
+        expect(status).toHaveTextContent("Schema copied to the clipboard");
 
         act(() => {
             vi.advanceTimersByTime(2000);
         });
 
         expect(screen.getByRole("button", { name: "Copy schema" })).toBeInTheDocument();
-        expect(screen.getByRole("status")).toBeEmptyDOMElement();
+        expect(status).toBeEmptyDOMElement();
     });
 
     it.each([
@@ -607,8 +622,8 @@ describe("visits", () => {
         expect(readRecents()).toEqual([{ fullName: "com.example.Hash", source: "com.example.A", kind: "fixed" }]);
 
         await go("/com.example.A");
-        await requests[1].reply(found(pageSchema));
 
+        expect(requests).toHaveLength(1);
         expect(visited()).toEqual(["com.example.A", "com.example.Hash"]);
     });
 
@@ -633,6 +648,87 @@ describe("visits", () => {
         choose("Docs");
 
         expect(visited()).toEqual(["com.example.B", "com.example.A"]);
+    });
+});
+
+describe("Record toolbar and aliases", () => {
+    const complexSchema = {
+        type: "record",
+        name: "A",
+        namespace: "com.example",
+        aliases: ["com.example.OldA"],
+        fields: [
+            { name: "alpha", aliases: ["first"], type: "string", doc: "First field." },
+            {
+                name: "nested",
+                type: {
+                    type: "record",
+                    name: "Nested",
+                    fields: [{ name: "deepTarget", type: "int" }],
+                },
+            },
+            {
+                name: "tags",
+                type: {
+                    type: "array",
+                    items: { type: "enum", name: "Tag", doc: "Tag values.", symbols: ["ONE", "TWO"] },
+                },
+            },
+        ],
+    };
+
+    it("shows type and field aliases and unwraps inline enum documentation", async () => {
+        const go = open("/com.example.A");
+        await requests[0].reply(found(complexSchema));
+        expect(go).toBeDefined();
+
+        expect(screen.getByText("com.example.OldA")).toBeInTheDocument();
+        expect(screen.getByText("aka first")).toBeInTheDocument();
+
+        fireEvent.click(
+            document.querySelector("[data-row-key^=\"tags-\"] button.ant-table-row-expand-icon")!,
+        );
+        expect(screen.getByText("Tag values.")).toBeInTheDocument();
+        expect(screen.getByText("ONE")).toBeInTheDocument();
+    });
+
+    it("filters nested fields and supports Expand all / Collapse all", async () => {
+        open("/com.example.A");
+        await requests[0].reply(found(complexSchema));
+
+        fireEvent.click(screen.getByRole("button", { name: "Expand all" }));
+        expect(screen.getByText("deepTarget")).toBeInTheDocument();
+        expect(screen.getByText("ONE")).toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole("button", { name: "Collapse all" }));
+        expect(screen.queryByText("deepTarget")).not.toBeInTheDocument();
+
+        fireEvent.change(screen.getByRole("searchbox", { name: "Filter fields" }), { target: { value: "deepTarget" } });
+        expect(screen.getByText("deepTarget")).toBeInTheDocument();
+        expect(screen.queryByText("alpha")).not.toBeInTheDocument();
+        expect(screen.getByText("1 matching")).toBeInTheDocument();
+    });
+});
+
+describe("Copy FQN", () => {
+    const writeText = vi.fn<(text: string) => Promise<void>>();
+
+    beforeEach(() => {
+        writeText.mockReset().mockResolvedValue();
+        Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    });
+
+    afterEach(() => {
+        Reflect.deleteProperty(navigator, "clipboard");
+    });
+
+    it("copies the fully qualified name", async () => {
+        await load("/com.example.A");
+
+        await act(async () => click("Copy fully qualified name"));
+
+        expect(writeText).toHaveBeenCalledWith("com.example.A");
+        expect(screen.getByRole("button", { name: "Copied fully qualified name" })).toBeInTheDocument();
     });
 });
 

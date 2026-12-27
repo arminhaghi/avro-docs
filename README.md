@@ -2,7 +2,7 @@
 
 Avro Docs turns a folder of [Apache Avro](https://avro.apache.org/) schema files (`.avsc`) into a browsable documentation website.
 
-- Search every schema by name or namespace.
+- Search every schema by name or namespace, or browse them by namespace in the collapsible sidebar.
 - See each record's fields with their types, defaults and documentation. Long descriptions and defaults are collapsed until you ask for more.
 - Expand nested records in place, or follow a link to a nested type's own page.
 - Write `doc` attributes in [Markdown](https://commonmark.org/help/); they are rendered as formatted text.
@@ -74,6 +74,7 @@ npm install --save-dev avro-docs
 | `--title <text>` | | `build`, `serve` | The site's name, shown in the header, on the home page and in the browser tab. Default `Avro Docs`. At most 80 characters. |
 | `--repo-url <url>` | | `build`, `serve` | Adds a "Schema repository" link to the footer. Must be an `http` or `https` URL with no user name or password in it. |
 | `--release <text>` | | `build`, `serve` | A label for the version of the schemas, such as `1.4.2` or a git tag, shown in the footer as "Release 1.4.2". Any text of at most 40 characters; it is not read from git or anywhere else. |
+| `--no-sidebar` | | `build`, `serve` | Hides the schema browser sidebar on type pages. The sidebar is shown by default (`--sidebar` is also accepted). |
 | `--strict` | | `build` | Exit with code 1 if there are warnings. The site is still written. |
 | `--port <number>` | `-p` | `serve` | Port to listen on. Default 4173. |
 | `--host <name>` | | `serve` | Host name or address to listen on. Default `localhost`, which answers only requests made to this machine by a localhost name; another value, such as `0.0.0.0`, opens the preview to other machines. |

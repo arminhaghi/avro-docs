@@ -381,6 +381,26 @@ describe("site options", () => {
         expect(Object.keys(await (await fetch(new URL("schema-index.json", url))).json())).toEqual(["schemas"]);
         expect(await (await fetch(url)).text()).toContain("<title>Avro Docs</title>");
     });
+
+    it("supports --no-sidebar and --sidebar on build and serve", async () => {
+        expect(await build("--no-sidebar")).toBe(0);
+        expect(index().sidebar).toBe(false);
+
+        expect(await build("--sidebar")).toBe(0);
+        expect("sidebar" in index()).toBe(false);
+
+        expect(await run("serve", "-s", schemas, "-p", "0", "--host", "127.0.0.1", "--no-sidebar")).toBe(0);
+        const url = stdout.at(-2)!.split(" at ")[1];
+        expect((await (await fetch(new URL("schema-index.json", url))).json()).sidebar).toBe(false);
+    });
+
+    it("rejects --sidebar and --no-sidebar together", async () => {
+        expect(await build("--sidebar", "--no-sidebar")).toBe(2);
+        expect(stderr).toEqual([
+            "Error: Options '--sidebar' and '--no-sidebar' cannot be used together.",
+            "Run \"avro-docs --help\" for usage.",
+        ]);
+    });
 });
 
 describe("withTitle", () => {

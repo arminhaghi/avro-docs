@@ -4,21 +4,22 @@ import { HashRouter, Route, Routes } from "react-router";
 import Home from "./Home";
 import Item from "./Item";
 import AppLayout from "./components/AppLayout";
+import SchemaError from "./components/SchemaError";
 import { SchemaIndexProvider } from "./context/data";
 import "antd/dist/reset.css";
 import "./App.css";
 
-/** Keeps the colours and corners the site had before antd changed its defaults. */
+/** Keeps the brand blues and layout spacing while modernising corners and surface contrast. */
 const theme: ThemeConfig = {
     token: {
         colorPrimary: "#1890ff",
         colorLink: "#1890ff",
-        colorBgLayout: "#f0f2f5",
-        borderRadius: 2,
+        colorBgLayout: "#f5f7fa",
+        borderRadius: 6,
     },
     components: {
         Layout: {
-            headerPadding: "0 50px",
+            headerPadding: "0 24px",
         },
     },
 };
@@ -31,7 +32,8 @@ export default function App(): JSX.Element {
                 <HashRouter>
                     <Routes>
                         <Route path="/" element={<Home />} />
-                        <Route path="/:item/*" element={<AppLayout><Item /></AppLayout>} />
+                        <Route path="/:item" element={<AppLayout><Item /></AppLayout>} />
+                        <Route path="*" element={<AppLayout><SchemaError message="Schema not found" detail="This page does not exist." /></AppLayout>} />
                     </Routes>
                 </HashRouter>
             </SchemaIndexProvider>

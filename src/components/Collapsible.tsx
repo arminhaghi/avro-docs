@@ -51,7 +51,7 @@ const Collapsible = ({ lines, className, children }: PropsType): JSX.Element => 
         const observer = new ResizeObserver(update);
         observer.observe(content);
         return () => observer.disconnect();
-    });
+    }, [expanded, lines, children]);
 
     const toggle = () => {
         collapsingRef.current = expanded;

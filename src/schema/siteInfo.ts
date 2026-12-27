@@ -9,6 +9,8 @@ export interface SiteInfo {
     repoUrl?: string;
     /** The version of the schemas, as free text. */
     release?: string;
+    /** Whether to show the schema browser sidebar on type pages. Default true. */
+    sidebar?: boolean;
 }
 
 export const DEFAULT_TITLE = "Avro Docs";
@@ -72,5 +74,6 @@ export function readSiteInfo(index: JsonObject): SiteInfo {
         title: read(index.title, text => checkLabel(text, MAX_TITLE_LENGTH)),
         repoUrl: read(index.repoUrl, checkRepoUrl),
         release: read(index.release, text => checkLabel(text, MAX_RELEASE_LENGTH)),
+        sidebar: typeof index.sidebar === "boolean" ? index.sidebar : undefined,
     };
 }
