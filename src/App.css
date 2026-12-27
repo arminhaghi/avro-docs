@@ -1,9 +1,228 @@
+/*
+ * Every colour of the app, named by what it is for. Light values are here and the dark ones in the block
+ * after this one, so that a rule needs no dark twin.
+ */
 :root {
-  /* Passes 4.5:1 on white and on the page's grey, and under white text, which antd's blues do not. */
-  --readable-blue: #0958d9;
-  --navy: #00092d;
+  /* The page and what sits on it. */
+  --page-bg: transparent;
+  --surface: #ffffff;
+  --surface-panel: #ffffff;
+  --surface-subtle: #f8fafc;
+  --code-block-bg: rgba(0, 0, 0, 0.05);
   --surface-border: #e2e8f0;
+  --divider-faint: #f1f5f9;
+  --footer-border: rgba(0, 0, 0, 0.12);
+  --quote-border: rgba(0, 0, 0, 0.2);
+
+  /* Text, from the strongest to the faintest. */
+  --text: rgba(0, 0, 0, 0.85);
+  --text-strong: #0f172a;
+  --text-hover: #0f172a;
+  --text-item: #1e293b;
+  --text-secondary: #334155;
   --text-muted: #475569;
+  --text-subtle: #64748b;
+  --text-quote: rgba(0, 0, 0, 0.65);
+  --text-footnote: rgba(0, 0, 0, 0.65);
+  --text-group: rgba(0, 0, 0, 0.6);
+  --text-faint: rgba(0, 0, 0, 0.55);
+  --text-warning: #a53a00;
+  --text-success: #237804;
+  --text-favorite: #ad6800;
+
+  /*
+   * Code within text. In light mode it takes the colour of the text around it, and inside a code block it
+   * has no tint of its own. Dark mode keeps the tint there.
+   */
+  --code-text: currentColor;
+  --code-bg: rgba(0, 0, 0, 0.06);
+  --code-in-block-bg: none;
+
+  /*
+   * Links and what is chosen. --accent passes 4.5:1 on white and on the page's grey, and under white text,
+   * which antd's blues do not.
+   */
+  --accent: #0958d9;
+  --accent-selected: var(--accent);
+  --accent-selected-hover: var(--accent);
+  --accent-solid: var(--accent);
+  --accent-border: #93c5fd;
+  --accent-glow: rgba(9, 88, 217, 0.2);
+  --accent-icon-hover: var(--accent);
+  --text-on-accent: #ffffff;
+
+  /* Fills of hovered, chosen and set apart things. */
+  --fill: #f1f5f9;
+  --fill-tint: rgba(0, 0, 0, 0.06);
+  --fill-accent-hover: #e6f4ff;
+  --fill-accent: #e6f4ff;
+
+  /* Controls, and neutral pills (the null tag and the sidebar's counts). */
+  --control-border: #cbd5e1;
+  --control-hover-bg: #f8fafc;
+  --border-strong: #94a3b8;
+  --pill-text: #475569;
+  --pill-border: #cbd5e1;
+
+  /*
+   * A record's table. --row-bg is transparent in light mode, where antd's own white shows through. The first
+   * rail at the side of nested rows is --border-strong.
+   */
+  --row-bg: transparent;
+  --row-bg-level-1: #f8fafc;
+  --row-bg-level-2: #f1f5f9;
+  --row-bg-level-3: #e9eff6;
+  --row-hover-bg: #e6f0fc;
+  --row-highlight-bg: #fffbeb;
+  --rail-level-3: #475569;
+  --quiet-mark: #64748b;
+
+  /* The match in a filtered name, and the letter for each kind of type. */
+  --match-bg: #fef08a;
+  --match-text: #0f172a;
+  --kind-record-bg: #eef2ff;
+  --kind-record-text: #1d4ed8;
+  --kind-enum-bg: #f3e8ff;
+  --kind-enum-text: #6b21a8;
+  --kind-fixed-bg: #fce7f3;
+  --kind-fixed-text: #9d174d;
+
+  /* JSON tokens: all >= 4.5:1 on --surface-panel. */
+  --json-key: #0550ae;
+  --json-string: #0a6e31;
+  --json-number: #953800;
+  --json-literal: #8250df;
+
+  /* The header is navy in both themes. These sit on it, and have no dark values. */
+  --navy: #00092d;
+  --header-text: #ffffff;
+  --header-border: rgba(255, 255, 255, 0.24);
+  --header-hover-bg: rgba(255, 255, 255, 0.12);
+  --header-focus: #69b1ff;
+
+  /* Behind and under the narrow screens' drawer, the same in both themes. */
+  --scrim: rgba(0, 9, 45, 0.45);
+  --drawer-shadow: rgba(0, 9, 45, 0.25);
+
+  /*
+   * The home page, light like the type pages: --home-bg is the grey antd gives them. The dark values are
+   * written out in the dark block, as the variables named here mean other colours there.
+   */
+  --home-bg: #f5f7fa;
+  --home-heading: var(--text-strong);
+  --home-note: var(--text-muted);
+  --home-muted: var(--text-muted);
+  --home-card-bg: var(--surface);
+  --home-card-border: var(--surface-border);
+  --home-card-hover-bg: var(--surface);
+  --home-card-hover-border: var(--border-strong);
+  --home-button-text: var(--text-muted);
+  --home-button-hover-bg: var(--fill);
+  --home-button-hover-text: var(--text-strong);
+  --home-button-disabled: #cbd5e1;
+  --home-star: var(--text-favorite);
+  --home-focus: var(--accent);
+  --home-footer-text: var(--text-muted);
+  --home-footer-link: var(--accent);
+  /* The search box's border at rest, which has to stand out from the grey. */
+  --home-search-border: var(--control-border);
+  --home-toggle-border: var(--control-border);
+  --home-toggle-text: var(--text-muted);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page-bg: #0b1120;
+  --surface: #111827;
+  --surface-panel: #0f172a;
+  --surface-subtle: #111827;
+  --code-block-bg: #0f172a;
+  --surface-border: #1f2937;
+  --divider-faint: #1f2937;
+  --footer-border: #1f2937;
+  --quote-border: #475569;
+
+  --text: #e2e8f0;
+  --text-strong: #f1f5f9;
+  --text-hover: #f8fafc;
+  --text-item: #e2e8f0;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+  --text-subtle: #94a3b8;
+  --text-quote: #cbd5e1;
+  --text-footnote: #94a3b8;
+  --text-group: #94a3b8;
+  --text-faint: #94a3b8;
+  --text-warning: #fb923c;
+  --text-success: #4ade80;
+  --text-favorite: #fbbf24;
+
+  --code-text: #e2e8f0;
+  --code-bg: rgba(148, 163, 184, 0.16);
+  --code-in-block-bg: rgba(148, 163, 184, 0.16);
+
+  --accent: #60a5fa;
+  --accent-selected: #93c5fd;
+  --accent-selected-hover: #bfdbfe;
+  --accent-solid: #0369a1;
+  --accent-border: #60a5fa;
+  --accent-glow: rgba(96, 165, 250, 0.3);
+  --accent-icon-hover: #f8fafc;
+
+  --fill: #1e293b;
+  --fill-tint: #1e293b;
+  --fill-accent-hover: #1e293b;
+  --fill-accent: #1e3a5f;
+
+  --control-border: #334155;
+  --control-hover-bg: #1e293b;
+  --border-strong: #475569;
+  --pill-text: #cbd5e1;
+  --pill-border: #475569;
+
+  --row-bg: #111827;
+  --row-bg-level-1: #162032;
+  --row-bg-level-2: #1b283d;
+  --row-bg-level-3: #21314a;
+  --row-hover-bg: #1e3a5f;
+  --row-highlight-bg: #422006;
+  --rail-level-3: #94a3b8;
+
+  --match-bg: #854d0e;
+  --match-text: #fef9c3;
+  --kind-record-bg: #1e3a8a;
+  --kind-record-text: #bfdbfe;
+  --kind-enum-bg: #4c1d95;
+  --kind-enum-text: #e9d5ff;
+  --kind-fixed-bg: #831843;
+  --kind-fixed-text: #fbcfe8;
+
+  --json-key: #7dd3fc;
+  --json-string: #86efac;
+  --json-number: #fdba74;
+  --json-literal: #d8b4fe;
+
+  /* The home page stays navy, like the header. */
+  --home-bg: var(--navy);
+  --home-heading: var(--header-text);
+  --home-note: rgba(255, 255, 255, 0.75);
+  --home-muted: #a9b1c9;
+  --home-card-bg: rgba(255, 255, 255, 0.06);
+  --home-card-border: rgba(255, 255, 255, 0.12);
+  --home-card-hover-bg: rgba(255, 255, 255, 0.1);
+  --home-card-hover-border: var(--header-border);
+  --home-button-text: #c5cbe0;
+  --home-button-hover-bg: var(--header-hover-bg);
+  --home-button-hover-text: var(--header-text);
+  --home-button-disabled: rgba(255, 255, 255, 0.22);
+  --home-star: #ffd666;
+  --home-focus: var(--header-focus);
+  --home-footer-text: rgba(255, 255, 255, 0.65);
+  --home-footer-link: rgba(255, 255, 255, 0.9);
+  /* antd's own dark border. */
+  --home-search-border: var(--surface-border);
+  --home-toggle-border: var(--header-border);
+  --home-toggle-text: var(--header-text);
 }
 
 /* Title and search share a row; on narrow screens the search wraps onto its own. */
@@ -15,6 +234,8 @@
   height: auto;
   min-height: 64px;
   padding: 0 24px;
+  /* Two classes, to outweigh antd's own header background. */
+  background-color: var(--navy);
 }
 
 .app-sidebar-toggle {
@@ -25,24 +246,29 @@
   width: 36px;
   height: 36px;
   padding: 0;
-  border: 1px solid rgba(255, 255, 255, 0.24);
+  border: 1px solid var(--header-border);
   border-radius: 6px;
   background: transparent;
-  color: #ffffff;
+  color: var(--header-text);
   font-size: 16px;
   cursor: pointer;
 }
 
 .app-sidebar-toggle:hover {
-  background: rgba(255, 255, 255, 0.12);
+  background: var(--header-hover-bg);
 }
 
 .app-sidebar-toggle:focus-visible {
-  outline: 2px solid #69b1ff;
+  outline: 2px solid var(--header-focus);
   outline-offset: 2px;
 }
 
+/* In the header and on the home page, each of which gives it its colours. */
 .app-theme-toggle {
+  --toggle-border: var(--header-border);
+  --toggle-text: var(--header-text);
+  --toggle-hover-bg: var(--header-hover-bg);
+  --toggle-focus: var(--header-focus);
   display: inline-flex;
   flex: none;
   align-items: center;
@@ -50,20 +276,20 @@
   width: 36px;
   height: 36px;
   padding: 0;
-  border: 1px solid rgba(255, 255, 255, 0.24);
+  border: 1px solid var(--toggle-border);
   border-radius: 6px;
   background: transparent;
-  color: #ffffff;
+  color: var(--toggle-text);
   font-size: 16px;
   cursor: pointer;
 }
 
 .app-theme-toggle:hover {
-  background: rgba(255, 255, 255, 0.12);
+  background: var(--toggle-hover-bg);
 }
 
 .app-theme-toggle:focus-visible {
-  outline: 2px solid #69b1ff;
+  outline: 2px solid var(--toggle-focus);
   outline-offset: 2px;
 }
 
@@ -95,7 +321,7 @@
   position: sticky;
   top: 0;
   border-right: 1px solid var(--surface-border);
-  background: #ffffff;
+  background: var(--surface-panel);
 }
 
 .schema-sidebar.is-collapsed {
@@ -131,8 +357,8 @@
 .sidebar-count {
   padding: 1px 6px;
   border-radius: 999px;
-  background: #f1f5f9;
-  color: var(--text-muted);
+  background: var(--fill);
+  color: var(--pill-text);
   font-size: 11px;
   font-weight: 600;
 }
@@ -163,13 +389,13 @@
 
 .sidebar-collapse-btn:hover,
 .sidebar-close-btn:hover {
-  background: #f1f5f9;
-  color: #0f172a;
+  background: var(--fill);
+  color: var(--text-hover);
 }
 
 .sidebar-collapse-btn:focus-visible,
 .sidebar-close-btn:focus-visible {
-  outline: 2px solid var(--readable-blue);
+  outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
 
@@ -185,28 +411,28 @@
   flex-direction: column;
   gap: 8px;
   padding: 10px 12px 8px;
-  border-bottom: 1px solid #f1f5f9;
+  border-bottom: 1px solid var(--divider-faint);
 }
 
 .sidebar-filter-input {
   width: 100%;
   padding: 5px 10px;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--control-border);
   border-radius: 6px;
-  background: #f8fafc;
-  color: #0f172a;
+  background: var(--surface-subtle);
+  color: var(--text-strong);
   font: inherit;
   font-size: 13px;
 }
 
 .sidebar-filter-input::placeholder {
-  color: #64748b;
+  color: var(--text-subtle);
 }
 
 .sidebar-filter-input:focus-visible {
-  border-color: var(--readable-blue);
-  background: #ffffff;
-  outline: 2px solid rgba(9, 88, 217, 0.2);
+  border-color: var(--accent);
+  background: var(--surface-panel);
+  outline: 2px solid var(--accent-glow);
   outline-offset: 0;
 }
 
@@ -227,7 +453,7 @@
   border: 0;
   border-radius: 4px;
   background: transparent;
-  color: var(--readable-blue);
+  color: var(--accent);
   font: inherit;
   font-size: 11px;
   font-weight: 500;
@@ -235,11 +461,11 @@
 }
 
 .sidebar-groups-toggle:hover {
-  background: #e6f4ff;
+  background: var(--fill-accent-hover);
 }
 
 .sidebar-groups-toggle:focus-visible {
-  outline: 2px solid var(--readable-blue);
+  outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
 
@@ -253,7 +479,7 @@
   margin: 0 4px 8px;
   padding: 4px 8px;
   border-radius: 4px;
-  background: #f8fafc;
+  background: var(--surface-subtle);
   color: var(--text-muted);
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, Courier, monospace;
   font-size: 11px;
@@ -281,7 +507,7 @@
   border: 0;
   border-radius: 5px;
   background: transparent;
-  color: #334155;
+  color: var(--text-secondary);
   font: inherit;
   font-size: 12px;
   font-weight: 600;
@@ -290,8 +516,8 @@
 }
 
 .sidebar-group-toggle:hover:not(:disabled) {
-  background: #f1f5f9;
-  color: #0f172a;
+  background: var(--fill);
+  color: var(--text-hover);
 }
 
 .sidebar-group-toggle:disabled {
@@ -299,7 +525,7 @@
 }
 
 .sidebar-group-toggle:focus-visible {
-  outline: 2px solid var(--readable-blue);
+  outline: 2px solid var(--accent);
   outline-offset: -1px;
 }
 
@@ -309,7 +535,7 @@
   align-items: center;
   justify-content: center;
   width: 12px;
-  color: #64748b;
+  color: var(--text-subtle);
   font-size: 9px;
 }
 
@@ -325,8 +551,8 @@
   flex: none;
   padding: 0 6px;
   border-radius: 999px;
-  background: #f1f5f9;
-  color: var(--text-muted);
+  background: var(--fill);
+  color: var(--pill-text);
   font-size: 10px;
   font-weight: 600;
   line-height: 16px;
@@ -345,24 +571,24 @@ a.sidebar-link {
   gap: 8px;
   padding: 4px 8px;
   border-radius: 5px;
-  color: #1e293b;
+  color: var(--text-item);
   font-size: 13px;
   text-decoration: none;
 }
 
 a.sidebar-link:hover {
-  background: #f1f5f9;
-  color: #0f172a;
+  background: var(--fill);
+  color: var(--text-hover);
 }
 
 a.sidebar-link.is-active {
-  background: #e6f4ff;
-  color: var(--readable-blue);
+  background: var(--fill-accent);
+  color: var(--accent-selected);
   font-weight: 600;
 }
 
 a.sidebar-link:focus-visible {
-  outline: 2px solid var(--readable-blue);
+  outline: 2px solid var(--accent);
   outline-offset: -1px;
 }
 
@@ -376,8 +602,8 @@ a.sidebar-link:focus-visible {
 .sidebar-match {
   padding: 0 1px;
   border-radius: 2px;
-  background: #fef08a;
-  color: #0f172a;
+  background: var(--match-bg);
+  color: var(--match-text);
 }
 
 .sidebar-more-btn {
@@ -386,8 +612,8 @@ a.sidebar-link:focus-visible {
   padding: 4px 8px;
   border: 0;
   border-radius: 5px;
-  background: #f8fafc;
-  color: var(--readable-blue);
+  background: var(--surface-subtle);
+  color: var(--accent);
   font: inherit;
   font-size: 12px;
   font-weight: 500;
@@ -396,11 +622,11 @@ a.sidebar-link:focus-visible {
 }
 
 .sidebar-more-btn:hover {
-  background: #e6f4ff;
+  background: var(--fill-accent-hover);
 }
 
 .sidebar-more-btn:focus-visible {
-  outline: 2px solid var(--readable-blue);
+  outline: 2px solid var(--accent);
   outline-offset: -1px;
 }
 
@@ -416,25 +642,25 @@ a.sidebar-link:focus-visible {
 }
 
 .sidebar-kind.kind-record {
-  background: #eef2ff;
-  color: #1d4ed8;
+  background: var(--kind-record-bg);
+  color: var(--kind-record-text);
 }
 
 .sidebar-kind.kind-enum {
-  background: #f3e8ff;
-  color: #6b21a8;
+  background: var(--kind-enum-bg);
+  color: var(--kind-enum-text);
 }
 
 .sidebar-kind.kind-fixed {
-  background: #fce7f3;
-  color: #9d174d;
+  background: var(--kind-fixed-bg);
+  color: var(--kind-fixed-text);
 }
 
 .sidebar-backdrop {
   position: fixed;
   inset: 0;
   z-index: 999;
-  background: rgba(0, 9, 45, 0.45);
+  background: var(--scrim);
 }
 
 @media (min-width: 1024px) {
@@ -444,7 +670,7 @@ a.sidebar-link:focus-visible {
 }
 
 .schema-search-empty {
-  color: #a53a00;
+  color: var(--text-warning);
 }
 
 .app-header-search {
@@ -465,7 +691,7 @@ a.sidebar-link:focus-visible {
   display: flex;
   align-items: center;
   margin: 0;
-  color: #ffffff;
+  color: var(--header-text);
 }
 
 .app-title-text {
@@ -483,8 +709,20 @@ a.sidebar-link:focus-visible {
 }
 
 .ant-layout.home {
+  position: relative;
   min-height: 100vh;
-  background: #00092d;
+  background: var(--home-bg);
+}
+
+/* In the top corner, and out of the flow, so that the page does not move for it. */
+.home .app-theme-toggle {
+  --toggle-border: var(--home-toggle-border);
+  --toggle-text: var(--home-toggle-text);
+  --toggle-hover-bg: var(--home-button-hover-bg);
+  --toggle-focus: var(--home-focus);
+  position: absolute;
+  top: 14px;
+  right: 24px;
 }
 
 /*
@@ -512,7 +750,7 @@ a.sidebar-link:focus-visible {
 
 .home-content h1.home-wordmark {
   margin: 0 0 var(--prompt-space);
-  color: #ffffff;
+  color: var(--home-heading);
   font-size: 22px;
   font-weight: 500;
   line-height: var(--wordmark-height);
@@ -526,7 +764,7 @@ a.sidebar-link:focus-visible {
 
 .home-content h2.home-prompt {
   margin: 0 0 var(--search-space);
-  color: #ffffff;
+  color: var(--home-heading);
   font-size: 20px;
   line-height: var(--prompt-height);
   text-wrap: balance;
@@ -535,13 +773,18 @@ a.sidebar-link:focus-visible {
 /* Takes the place of the search box when there is nothing to search. */
 .home-content p.home-note {
   margin: 0;
-  color: rgba(255, 255, 255, 0.75);
+  color: var(--home-note);
   text-wrap: balance;
 }
 
 .home-search.ant-select {
   width: 50%;
   min-width: 280px;
+}
+
+/* Only at rest: hovered, focused and open, the border is antd's. */
+.home-search.ant-select:not(:hover, .ant-select-focused, .ant-select-open) {
+  border-color: var(--home-search-border);
 }
 
 .home-search .ant-select-placeholder {
@@ -551,7 +794,7 @@ a.sidebar-link:focus-visible {
 
 .home-stats {
   margin: 12px 0 0;
-  color: #a9b1c9;
+  color: var(--home-muted);
   font-size: 13px;
 }
 
@@ -571,14 +814,13 @@ a.sidebar-link:focus-visible {
   margin-left: 8px;
 }
 
-/* On the dark background of the home page. */
 .home-footer {
   padding: 0 0 12px;
-  color: rgba(255, 255, 255, 0.65);
+  color: var(--home-footer-text);
 }
 
 .home-footer a {
-  color: rgba(255, 255, 255, 0.9);
+  color: var(--home-footer-link);
   text-decoration: underline;
 }
 
@@ -588,13 +830,13 @@ a.sidebar-link:focus-visible {
  */
 .ant-select.schema-search .ant-select-placeholder,
 .ant-select.schema-search.ant-select-open .ant-select-content-has-value:not(.ant-select-content-has-search-value) {
-  color: rgba(0, 0, 0, 0.55);
+  color: var(--text-faint);
   opacity: 1;
 }
 
 /* The namespaces above the names in the list: readable, and still quieter than the names. */
 .ant-select-dropdown.schema-search-popup .ant-select-item-group {
-  color: rgba(0, 0, 0, 0.6);
+  color: var(--text-group);
   font-size: 12px;
   font-weight: 600;
 }
@@ -631,8 +873,8 @@ a.sidebar-link:focus-visible {
 /* Below a type's page, set off from it and quieter than its content. */
 .ant-layout-footer.app-footer {
   padding: 16px 0;
-  border-top: 1px solid rgba(0, 0, 0, 0.12);
-  color: rgba(0, 0, 0, 0.65);
+  border-top: 1px solid var(--footer-border);
+  color: var(--text-footnote);
 }
 
 /*
@@ -642,7 +884,7 @@ a.sidebar-link:focus-visible {
 a.doc-link,
 .app-footer .site-details a,
 .error-message .ant-result-extra a {
-  color: var(--readable-blue);
+  color: var(--accent);
   text-decoration: underline;
 }
 
@@ -650,14 +892,14 @@ a.doc-link,
 a.doc-link:is(:hover, :active, :focus-visible),
 .app-footer .site-details a:is(:hover, :active, :focus-visible),
 .error-message .ant-result-extra a:is(:hover, :active, :focus-visible) {
-  color: var(--readable-blue);
+  color: var(--accent);
   text-decoration: underline 2px;
 }
 
 a.doc-link:focus-visible,
 .app-footer .site-details a:focus-visible,
 .error-message .ant-result-extra a:focus-visible {
-  outline: 2px solid var(--readable-blue);
+  outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
 
@@ -688,7 +930,7 @@ a.doc-link:focus-visible,
   align-items: center;
   gap: 6px 20px;
   margin-bottom: 14px;
-  color: #334155;
+  color: var(--text-secondary);
   font-size: 13px;
 }
 
@@ -709,7 +951,8 @@ a.doc-link:focus-visible,
 .type-aliases code {
   padding: 1px 6px;
   border-radius: 4px;
-  background: rgba(0, 0, 0, 0.06);
+  background: var(--fill-tint);
+  color: var(--code-text);
   font-size: 12px;
 }
 
@@ -723,7 +966,7 @@ a.doc-link:focus-visible,
 }
 
 .type-references-label {
-  color: #334155;
+  color: var(--text-secondary);
 }
 
 .type-references-list {
@@ -767,10 +1010,10 @@ a.doc-link:focus-visible,
 a.ref-link {
   display: inline-block;
   padding: 1px 8px;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--control-border);
   border-radius: 4px;
-  background: #f1f5f9;
-  color: var(--readable-blue);
+  background: var(--fill);
+  color: var(--accent-selected);
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, Courier, monospace;
   font-size: 12px;
   text-decoration: underline;
@@ -779,14 +1022,14 @@ a.ref-link {
 }
 
 a.ref-link:is(:hover, :active, :focus-visible) {
-  border-color: #93c5fd;
-  background: #e6f4ff;
-  color: var(--readable-blue);
+  border-color: var(--accent-border);
+  background: var(--fill-accent);
+  color: var(--accent-selected-hover);
   text-decoration-thickness: 2px;
 }
 
 a.ref-link:focus-visible {
-  outline: 2px solid var(--readable-blue);
+  outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
 
@@ -807,16 +1050,16 @@ a.ref-link:focus-visible {
 }
 
 .copy-fqn:hover {
-  background: rgba(0, 0, 0, 0.06);
-  color: #0f172a;
+  background: var(--fill-tint);
+  color: var(--text-hover);
 }
 
 .copy-fqn.is-copied {
-  color: #237804;
+  color: var(--text-success);
 }
 
 .copy-fqn:focus-visible {
-  outline: 2px solid var(--readable-blue);
+  outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
 
@@ -825,7 +1068,7 @@ a.ref-link:focus-visible {
   padding: 8px 12px;
   border: 1px solid var(--surface-border);
   border-radius: 6px;
-  background: #f8fafc;
+  background: var(--surface-subtle);
   color: var(--text-muted);
   font-size: 13px;
 }
@@ -839,7 +1082,7 @@ a.ref-link:focus-visible {
   padding: 16px 20px;
   border: 1px solid var(--surface-border);
   border-radius: 6px;
-  background: #ffffff;
+  background: var(--surface);
 }
 
 .fixed-card-row {
@@ -854,7 +1097,7 @@ a.ref-link:focus-visible {
 
 .fixed-card dd {
   margin: 0;
-  color: #0f172a;
+  color: var(--text-strong);
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, Courier, monospace;
   font-size: 13px;
 }
@@ -878,13 +1121,25 @@ a.ref-link:focus-visible {
 /* Sits close to the name it belongs to. */
 .page-title .favorite-toggle {
   margin-inline-start: -6px;
-  color: rgba(0, 0, 0, 0.55);
+  color: var(--text-faint);
   font-size: 18px;
 }
 
 /* Dark enough to stand out from the page's grey. */
 .page-title .favorite-toggle.is-favorite {
-  color: #ad6800;
+  color: var(--text-favorite);
+}
+
+/*
+ * antd's colour for a hovered or pressed button outweighs the two rules above. Light mode leaves it so; in
+ * dark mode the star keeps its colour, which takes these rules' extra weight and not just a variable.
+ */
+:root[data-theme="dark"] .page-title .favorite-toggle {
+  color: var(--text-faint);
+}
+
+:root[data-theme="dark"] .page-title .favorite-toggle.is-favorite {
+  color: var(--text-favorite);
 }
 
 /* Wide enough for either label, so that the row does not shift. */
@@ -894,7 +1149,7 @@ a.ref-link:focus-visible {
 
 /* The default track has the page's own colour. */
 .page-title .ant-segmented {
-  background: rgba(0, 0, 0, 0.06);
+  background: var(--fill-tint);
 }
 
 .schema-json {
@@ -902,29 +1157,28 @@ a.ref-link:focus-visible {
   padding: 16px 20px;
   border: 1px solid var(--surface-border);
   border-radius: 6px;
-  background: #ffffff;
-  color: #1e293b;
+  background: var(--surface-panel);
+  color: var(--text-item);
   font-size: 13px;
   line-height: 1.55;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
-/* JSON token colours: all >= 4.5:1 on white. */
 .json-key {
-  color: #0550ae;
+  color: var(--json-key);
 }
 
 .json-string {
-  color: #0a6e31;
+  color: var(--json-string);
 }
 
 .json-number {
-  color: #953800;
+  color: var(--json-number);
 }
 
 .json-literal {
-  color: #8250df;
+  color: var(--json-literal);
   font-weight: 600;
 }
 
@@ -957,7 +1211,7 @@ a.ref-link:focus-visible {
 /* A quieter relative of the wordmark. */
 .home-content .home-section h2 {
   margin: 0;
-  color: #a9b1c9;
+  color: var(--home-muted);
   font-size: 12px;
   font-weight: 500;
   line-height: 24px;
@@ -972,7 +1226,7 @@ a.ref-link:focus-visible {
   border: 0;
   border-radius: 4px;
   background: transparent;
-  color: #a9b1c9;
+  color: var(--home-muted);
   font: inherit;
   font-size: 12px;
   cursor: pointer;
@@ -992,15 +1246,15 @@ a.ref-link:focus-visible {
   align-items: center;
   gap: 2px;
   padding-right: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid var(--home-card-border);
   border-radius: 6px;
-  background: rgba(255, 255, 255, 0.06);
+  background: var(--home-card-bg);
 }
 
 .saved-card:hover,
 .saved-card:focus-within {
-  border-color: rgba(255, 255, 255, 0.24);
-  background: rgba(255, 255, 255, 0.1);
+  border-color: var(--home-card-hover-border);
+  background: var(--home-card-hover-bg);
 }
 
 /* The extra class in front outweighs antd's own link colours and its removal of outlines. */
@@ -1012,7 +1266,7 @@ a.ref-link:focus-visible {
   min-width: 0;
   padding: 8px 12px;
   border-radius: 5px;
-  color: #ffffff;
+  color: var(--home-heading);
   text-decoration: none;
 }
 
@@ -1031,12 +1285,12 @@ a.ref-link:focus-visible {
 
 .saved-namespace {
   flex: 1 1 0;
-  color: #a9b1c9;
+  color: var(--home-muted);
   font-size: 12px;
 }
 
 .saved-kind {
-  color: #a9b1c9;
+  color: var(--home-muted);
   font-size: 11px;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -1053,33 +1307,33 @@ a.ref-link:focus-visible {
   border: 0;
   border-radius: 4px;
   background: transparent;
-  color: #c5cbe0;
+  color: var(--home-button-text);
   cursor: pointer;
 }
 
 .saved-action.saved-star {
-  color: #ffd666;
+  color: var(--home-star);
 }
 
 .saved-action:hover:not(:disabled),
 .home-clear:hover {
-  background: rgba(255, 255, 255, 0.12);
-  color: #ffffff;
+  background: var(--home-button-hover-bg);
+  color: var(--home-button-hover-text);
 }
 
 .saved-action.saved-star:hover {
-  color: #ffd666;
+  color: var(--home-star);
 }
 
 .saved-action:disabled {
-  color: rgba(255, 255, 255, 0.22);
+  color: var(--home-button-disabled);
   cursor: default;
 }
 
 .saved-card a.saved-link:focus-visible,
 .saved-action:focus-visible,
 .home-clear:focus-visible {
-  outline: 2px solid #69b1ff;
+  outline: 2px solid var(--home-focus);
   outline-offset: 1px;
 }
 
@@ -1125,7 +1379,8 @@ a.ref-link:focus-visible {
 .markdown code {
   padding: 1px 4px;
   border-radius: 2px;
-  background: rgba(0, 0, 0, 0.06);
+  background: var(--code-bg);
+  color: var(--code-text);
   font-size: 13px;
 }
 
@@ -1133,21 +1388,21 @@ a.ref-link:focus-visible {
 .markdown pre {
   padding: 8px 12px;
   border-radius: 4px;
-  background: rgba(0, 0, 0, 0.05);
+  background: var(--code-block-bg);
   font-size: 13px;
   overflow-x: auto;
 }
 
 .markdown pre code {
   padding: 0;
-  background: none;
+  background: var(--code-in-block-bg);
   overflow-wrap: normal;
 }
 
 .markdown blockquote {
   padding-inline-start: 12px;
-  border-inline-start: 3px solid rgba(0, 0, 0, 0.2);
-  color: rgba(0, 0, 0, 0.65);
+  border-inline-start: 3px solid var(--quote-border);
+  color: var(--text-quote);
 }
 
 .markdown img {
@@ -1197,7 +1452,7 @@ a.ref-link:focus-visible {
   padding: 0;
   border: 0;
   background: none;
-  color: var(--readable-blue);
+  color: var(--accent);
   font: inherit;
   font-size: 13px;
   cursor: pointer;
@@ -1210,7 +1465,7 @@ a.ref-link:focus-visible {
 }
 
 .collapsible-toggle:focus-visible {
-  outline: 2px solid var(--readable-blue);
+  outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
 
@@ -1254,22 +1509,22 @@ a.ref-link:focus-visible {
 .record-expand-toggle {
   margin-inline-start: auto;
   padding: 4px 10px;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--control-border);
   border-radius: 6px;
-  background: #ffffff;
-  color: #1e293b;
+  background: var(--surface);
+  color: var(--text-item);
   font: inherit;
   font-size: 13px;
   cursor: pointer;
 }
 
 .record-expand-toggle:hover {
-  border-color: #94a3b8;
-  background: #f8fafc;
+  border-color: var(--border-strong);
+  background: var(--control-hover-bg);
 }
 
 .record-expand-toggle:focus-visible {
-  outline: 2px solid var(--readable-blue);
+  outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
 
@@ -1280,38 +1535,42 @@ a.ref-link:focus-visible {
   vertical-align: top;
 }
 
+.record-table.ant-table-wrapper .ant-table-tbody > tr.ant-table-row-level-0 > td {
+  background: var(--row-bg);
+}
+
 .record-table.ant-table-wrapper .ant-table-tbody > tr.ant-table-row-level-1 > td {
-  background: #f8fafc;
+  background: var(--row-bg-level-1);
 }
 
 .record-table.ant-table-wrapper .ant-table-tbody > tr.ant-table-row-level-2 > td {
-  background: #f1f5f9;
+  background: var(--row-bg-level-2);
 }
 
 .record-table.ant-table-wrapper .ant-table-tbody > tr.ant-table-row-level-3 > td,
 .record-table.ant-table-wrapper .ant-table-tbody > tr.ant-table-row-level-4 > td {
-  background: #e9eff6;
+  background: var(--row-bg-level-3);
 }
 
 .record-table.ant-table-wrapper .ant-table-tbody > tr.ant-table-row:not(.ant-table-row-level-0) > td:first-child {
-  box-shadow: inset 3px 0 0 #94a3b8;
+  box-shadow: inset 3px 0 0 var(--border-strong);
 }
 
 .record-table.ant-table-wrapper .ant-table-tbody > tr.ant-table-row-level-2 > td:first-child {
-  box-shadow: inset 3px 0 0 #64748b;
+  box-shadow: inset 3px 0 0 var(--quiet-mark);
 }
 
 .record-table.ant-table-wrapper .ant-table-tbody > tr.ant-table-row-level-3 > td:first-child,
 .record-table.ant-table-wrapper .ant-table-tbody > tr.ant-table-row-level-4 > td:first-child {
-  box-shadow: inset 3px 0 0 #475569;
+  box-shadow: inset 3px 0 0 var(--rail-level-3);
 }
 
 .record-table.ant-table-wrapper .ant-table-tbody > tr.ant-table-row > td.ant-table-cell-row-hover {
-  background: #e6f0fc;
+  background: var(--row-hover-bg);
 }
 
 .record-table.ant-table-wrapper .ant-table-tbody > tr.is-highlighted-row > td {
-  background: #fffbeb;
+  background: var(--row-highlight-bg);
 }
 
 .field-name-cell {
@@ -1350,7 +1609,7 @@ a.ref-link:focus-visible {
   border: 0;
   border-radius: 4px;
   background: transparent;
-  color: #64748b;
+  color: var(--quiet-mark);
   opacity: 0;
   cursor: pointer;
 }
@@ -1363,16 +1622,16 @@ a.ref-link:focus-visible {
 }
 
 .field-anchor-btn:hover {
-  background: rgba(0, 0, 0, 0.06);
-  color: var(--readable-blue);
+  background: var(--fill-tint);
+  color: var(--accent-icon-hover);
 }
 
 .field-anchor-btn.is-copied {
-  color: #237804;
+  color: var(--text-success);
 }
 
 .field-anchor-btn:focus-visible {
-  outline: 2px solid var(--readable-blue);
+  outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
 
@@ -1382,7 +1641,7 @@ a.ref-link:focus-visible {
 
 .inline-enum-doc {
   margin-bottom: 10px;
-  color: #334155;
+  color: var(--text-secondary);
   font-size: 13px;
 }
 
@@ -1401,8 +1660,8 @@ a.ref-link:focus-visible {
   display: inline-block;
   padding: 1px 8px;
   border-radius: 999px;
-  background: var(--readable-blue);
-  color: #ffffff;
+  background: var(--accent-solid);
+  color: var(--text-on-accent);
   font-size: 11px;
   font-weight: 600;
   line-height: 18px;
@@ -1436,7 +1695,7 @@ a.ref-link:focus-visible {
 }
 
 .type-tags .ant-tag[tabindex="0"]:focus-visible {
-  outline: 2px solid var(--readable-blue);
+  outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
 
@@ -1456,7 +1715,7 @@ a.ref-link:focus-visible {
 }
 
 .type-tags .ant-tag a:focus-visible {
-  outline: 2px solid var(--readable-blue);
+  outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
 
@@ -1484,7 +1743,7 @@ a.ref-link:focus-visible {
 
 /* antd's description grey is too light on the page's grey. */
 .error-message .ant-result-subtitle {
-  color: rgba(0, 0, 0, 0.65);
+  color: var(--text-footnote);
 }
 
 @media (max-width: 1023px) {
@@ -1504,7 +1763,7 @@ a.ref-link:focus-visible {
     /* Hidden takes the closed drawer out of the tab order; only once it has slid out, so that it is seen to. */
     visibility: hidden;
     transition: transform 0.2s ease, visibility 0s linear 0.2s;
-    box-shadow: 0 8px 24px rgba(0, 9, 45, 0.25);
+    box-shadow: 0 8px 24px var(--drawer-shadow);
   }
 
   .schema-sidebar.is-collapsed {
@@ -1536,6 +1795,10 @@ a.ref-link:focus-visible {
     padding: 8px 16px 12px;
   }
 
+  .home .app-theme-toggle {
+    right: 16px;
+  }
+
   /* The title shares its row with the menu toggle when present. */
   .app-home-link {
     max-width: calc(100% - 56px);
@@ -1564,286 +1827,4 @@ a.ref-link:focus-visible {
     min-height: 36px;
     padding: 0 12px;
   }
-}
-
-/* Dark mode theme overrides (paired with antd darkAlgorithm in App.tsx). */
-:root[data-theme="dark"] {
-  color-scheme: dark;
-  --readable-blue: #60a5fa;
-  --surface-border: #1f2937;
-  --text-muted: #94a3b8;
-}
-
-:root[data-theme="dark"] body {
-  background: #0b1120;
-  color: #e2e8f0;
-}
-
-:root[data-theme="dark"] .ant-select.schema-search .ant-select-placeholder,
-:root[data-theme="dark"] .ant-select.schema-search.ant-select-open .ant-select-content-has-value:not(.ant-select-content-has-search-value) {
-  color: #94a3b8;
-}
-
-:root[data-theme="dark"] .ant-select-dropdown.schema-search-popup .ant-select-item-group {
-  color: #94a3b8;
-}
-
-:root[data-theme="dark"] .schema-search-empty {
-  color: #fb923c;
-}
-
-:root[data-theme="dark"] .ant-layout-header.app-header .ant-select.schema-search .ant-select-placeholder,
-:root[data-theme="dark"] .ant-layout-header.app-header .ant-select.schema-search.ant-select-open .ant-select-content-has-value:not(.ant-select-content-has-search-value) {
-  color: #94a3b8;
-}
-
-:root[data-theme="dark"] .schema-sidebar {
-  border-right-color: var(--surface-border);
-  background: #0f172a;
-}
-
-:root[data-theme="dark"] .sidebar-head,
-:root[data-theme="dark"] .sidebar-filter {
-  border-bottom-color: var(--surface-border);
-}
-
-:root[data-theme="dark"] .sidebar-count,
-:root[data-theme="dark"] .sidebar-group-count {
-  background: #1e293b;
-  color: #cbd5e1;
-}
-
-:root[data-theme="dark"] .sidebar-collapse-btn:hover,
-:root[data-theme="dark"] .sidebar-close-btn:hover {
-  background: #1e293b;
-  color: #f8fafc;
-}
-
-:root[data-theme="dark"] .sidebar-filter-input {
-  border-color: #334155;
-  background: #111827;
-  color: #f1f5f9;
-}
-
-:root[data-theme="dark"] .sidebar-filter-input::placeholder {
-  color: #94a3b8;
-}
-
-:root[data-theme="dark"] .sidebar-filter-input:focus-visible {
-  border-color: var(--readable-blue);
-  background: #0f172a;
-  outline-color: rgba(96, 165, 250, 0.3);
-}
-
-:root[data-theme="dark"] .sidebar-groups-toggle:hover,
-:root[data-theme="dark"] .sidebar-more-btn:hover {
-  background: #1e293b;
-}
-
-:root[data-theme="dark"] .sidebar-prefix,
-:root[data-theme="dark"] .sidebar-more-btn {
-  background: #111827;
-}
-
-:root[data-theme="dark"] .sidebar-group-toggle {
-  color: #cbd5e1;
-}
-
-:root[data-theme="dark"] .sidebar-group-toggle:hover:not(:disabled) {
-  background: #1e293b;
-  color: #f8fafc;
-}
-
-:root[data-theme="dark"] .sidebar-group-chevron {
-  color: #94a3b8;
-}
-
-:root[data-theme="dark"] a.sidebar-link {
-  color: #e2e8f0;
-}
-
-:root[data-theme="dark"] a.sidebar-link:hover {
-  background: #1e293b;
-  color: #f8fafc;
-}
-
-:root[data-theme="dark"] a.sidebar-link.is-active {
-  background: #1e3a5f;
-  color: #93c5fd;
-}
-
-:root[data-theme="dark"] .sidebar-kind.kind-record {
-  background: #1e3a8a;
-  color: #bfdbfe;
-}
-
-:root[data-theme="dark"] .sidebar-kind.kind-enum {
-  background: #4c1d95;
-  color: #e9d5ff;
-}
-
-:root[data-theme="dark"] .sidebar-kind.kind-fixed {
-  background: #831843;
-  color: #fbcfe8;
-}
-
-:root[data-theme="dark"] .sidebar-match {
-  background: #854d0e;
-  color: #fef9c3;
-}
-
-:root[data-theme="dark"] .type-meta,
-:root[data-theme="dark"] .type-references-label,
-:root[data-theme="dark"] .inline-enum-doc {
-  color: #cbd5e1;
-}
-
-:root[data-theme="dark"] .type-aliases code {
-  background: #1e293b;
-  color: #e2e8f0;
-}
-
-:root[data-theme="dark"] a.ref-link {
-  border-color: #334155;
-  background: #1e293b;
-  color: #93c5fd;
-}
-
-:root[data-theme="dark"] a.ref-link:is(:hover, :active, :focus-visible) {
-  border-color: #60a5fa;
-  background: #1e3a5f;
-  color: #bfdbfe;
-}
-
-:root[data-theme="dark"] .page-title .favorite-toggle {
-  color: #94a3b8;
-}
-
-:root[data-theme="dark"] .page-title .favorite-toggle.is-favorite {
-  color: #fbbf24;
-}
-
-:root[data-theme="dark"] .page-title .ant-segmented {
-  background: #1e293b;
-}
-
-:root[data-theme="dark"] .copy-fqn:hover,
-:root[data-theme="dark"] .field-anchor-btn:hover {
-  background: #1e293b;
-  color: #f8fafc;
-}
-
-:root[data-theme="dark"] .copy-fqn.is-copied,
-:root[data-theme="dark"] .field-anchor-btn.is-copied {
-  color: #4ade80;
-}
-
-:root[data-theme="dark"] .json-banner,
-:root[data-theme="dark"] .fixed-card {
-  border-color: #1f2937;
-  background: #111827;
-}
-
-:root[data-theme="dark"] .fixed-card dd {
-  color: #f1f5f9;
-}
-
-:root[data-theme="dark"] .schema-json {
-  border-color: #1f2937;
-  background: #0f172a;
-  color: #e2e8f0;
-}
-
-/* Dark JSON token colours: all >= 4.5:1 on #0f172a. */
-:root[data-theme="dark"] .json-key {
-  color: #7dd3fc;
-}
-
-:root[data-theme="dark"] .json-string {
-  color: #86efac;
-}
-
-:root[data-theme="dark"] .json-number {
-  color: #fdba74;
-}
-
-:root[data-theme="dark"] .json-literal {
-  color: #d8b4fe;
-}
-
-:root[data-theme="dark"] .markdown code {
-  background: rgba(148, 163, 184, 0.16);
-  color: #e2e8f0;
-}
-
-:root[data-theme="dark"] .markdown pre {
-  background: #0f172a;
-}
-
-:root[data-theme="dark"] .markdown blockquote {
-  border-inline-start-color: #475569;
-  color: #cbd5e1;
-}
-
-:root[data-theme="dark"] .record-expand-toggle {
-  border-color: #334155;
-  background: #111827;
-  color: #e2e8f0;
-}
-
-:root[data-theme="dark"] .record-expand-toggle:hover {
-  border-color: #475569;
-  background: #1e293b;
-}
-
-:root[data-theme="dark"] .record-table.ant-table-wrapper .ant-table-tbody > tr.ant-table-row-level-0 > td {
-  background: #111827;
-}
-
-:root[data-theme="dark"] .record-table.ant-table-wrapper .ant-table-tbody > tr.ant-table-row-level-1 > td {
-  background: #162032;
-}
-
-:root[data-theme="dark"] .record-table.ant-table-wrapper .ant-table-tbody > tr.ant-table-row-level-2 > td {
-  background: #1b283d;
-}
-
-:root[data-theme="dark"] .record-table.ant-table-wrapper .ant-table-tbody > tr.ant-table-row-level-3 > td,
-:root[data-theme="dark"] .record-table.ant-table-wrapper .ant-table-tbody > tr.ant-table-row-level-4 > td {
-  background: #21314a;
-}
-
-:root[data-theme="dark"] .record-table.ant-table-wrapper .ant-table-tbody > tr.ant-table-row:not(.ant-table-row-level-0) > td:first-child {
-  box-shadow: inset 3px 0 0 #475569;
-}
-
-:root[data-theme="dark"] .record-table.ant-table-wrapper .ant-table-tbody > tr.ant-table-row-level-2 > td:first-child {
-  box-shadow: inset 3px 0 0 #64748b;
-}
-
-:root[data-theme="dark"] .record-table.ant-table-wrapper .ant-table-tbody > tr.ant-table-row-level-3 > td:first-child,
-:root[data-theme="dark"] .record-table.ant-table-wrapper .ant-table-tbody > tr.ant-table-row-level-4 > td:first-child {
-  box-shadow: inset 3px 0 0 #94a3b8;
-}
-
-:root[data-theme="dark"] .record-table.ant-table-wrapper .ant-table-tbody > tr.ant-table-row > td.ant-table-cell-row-hover {
-  background: #1e3a5f;
-}
-
-:root[data-theme="dark"] .record-table.ant-table-wrapper .ant-table-tbody > tr.is-highlighted-row > td {
-  background: #422006;
-}
-
-:root[data-theme="dark"] .enum-default-badge {
-  background: #0369a1;
-  color: #ffffff;
-}
-
-:root[data-theme="dark"] .ant-layout-footer.app-footer {
-  border-top-color: #1f2937;
-  color: #94a3b8;
-}
-
-:root[data-theme="dark"] .error-message .ant-result-subtitle {
-  color: #94a3b8;
 }

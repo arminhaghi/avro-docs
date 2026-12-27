@@ -6,6 +6,7 @@ import Home from "./Home";
 import AppHeader from "./components/AppHeader";
 import { SchemaIndexContext } from "./context/data";
 import { createSchemaIndex, IndexEntry } from "./schema/schemaIndex";
+import { resolveColour } from "./testing/cssVariables";
 import { contrast } from "./utils/contrast";
 
 const entry = (namespace: string, name: string): IndexEntry => (
@@ -177,10 +178,9 @@ describe("header search box", () => {
         const message = screen.getByText("No matching schemas");
         expect(message).toHaveClass("schema-search-empty");
         expect(message).not.toHaveAttribute("style");
-        const colour = (scope: string) =>
-            new RegExp(`\n${scope}\\.schema-search-empty \\{\\s*color: (#[0-9a-f]{6});`).exec(styles)![1];
-        expect(contrast(colour(""), "#ffffff")).toBeGreaterThanOrEqual(4.5);
-        expect(contrast(colour(":root\\[data-theme=\"dark\"\\] "), "#1e293b")).toBeGreaterThanOrEqual(4.5);
+        const colour = /\n\.schema-search-empty \{\s*color: (var\(--[a-z-]+\));/.exec(styles)![1];
+        expect(contrast(resolveColour(colour, "light"), "#ffffff")).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(resolveColour(colour, "dark"), "#1e293b")).toBeGreaterThanOrEqual(4.5);
     });
 
     it("clears the query and leaves the schema page with the clear button", async () => {

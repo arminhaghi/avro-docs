@@ -1,12 +1,12 @@
-import { MenuOutlined, MoonOutlined, SunOutlined } from "@ant-design/icons";
+import { MenuOutlined } from "@ant-design/icons";
 import { Layout } from "antd";
 import type { JSX, Ref } from "react";
 import { Link } from "react-router";
 import logoMark from "../assets/logo-mark.svg";
 import { useSiteInfo } from "../context/data";
-import { useTheme } from "../context/theme";
 import { DEFAULT_TITLE } from "../schema/siteInfo";
 import SchemaSearch from "./SchemaSearch";
+import ThemeToggle from "./ThemeToggle";
 
 interface PropsType {
     onOpenSidebar?: () => void;
@@ -17,12 +17,9 @@ interface PropsType {
 const AppHeader = ({ onOpenSidebar, sidebarOpen, sidebarToggleRef }: PropsType): JSX.Element => {
     const { Header } = Layout;
     const { title = DEFAULT_TITLE } = useSiteInfo();
-    const { mode, toggle } = useTheme();
-    const isDark = mode === "dark";
-    const themeLabel = isDark ? "Switch to light mode" : "Switch to dark mode";
 
     return (
-        <Header className="app-header" style={{ backgroundColor: "#00092D" }} >
+        <Header className="app-header">
             {onOpenSidebar && (
                 <button
                     ref={sidebarToggleRef}
@@ -43,16 +40,7 @@ const AppHeader = ({ onOpenSidebar, sidebarOpen, sidebarToggleRef }: PropsType):
                 </h1>
             </Link>
             <SchemaSearch className="app-header-search" placeholder="Search schemas (/)" shortcut />
-            <button
-                type="button"
-                className="app-theme-toggle"
-                aria-label={themeLabel}
-                title={themeLabel}
-                aria-pressed={isDark}
-                onClick={toggle}
-            >
-                {isDark ? <SunOutlined aria-hidden /> : <MoonOutlined aria-hidden />}
-            </button>
+            <ThemeToggle />
         </Header>
     );
 };

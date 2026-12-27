@@ -1,6 +1,7 @@
 import { theme } from "antd";
 import { describe, expect, it } from "vitest";
 import type { TypeKind } from "../schema/describe";
+import { resolveColour } from "../testing/cssVariables";
 import { contrast } from "../utils/contrast";
 import { tagAppearance } from "./tagAppearance";
 
@@ -33,7 +34,7 @@ describe("tag colours", () => {
                 (style as { backgroundColor?: string } | undefined)?.backgroundColor ?? lightTokens[`${color}1`],
             ];
 
-        expect(contrast(text, fill)).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(resolveColour(text, "light"), resolveColour(fill, "light"))).toBeGreaterThanOrEqual(4.5);
     });
 
     it.each(kinds)("can be read in dark mode for %s", kind => {
@@ -45,6 +46,6 @@ describe("tag colours", () => {
                 (style as { backgroundColor?: string } | undefined)?.backgroundColor ?? darkTokens[`${color}1`],
             ];
 
-        expect(contrast(text, fill)).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(resolveColour(text, "dark"), resolveColour(fill, "dark"))).toBeGreaterThanOrEqual(4.5);
     });
 });

@@ -1,10 +1,13 @@
 import { Layout } from "antd";
 import type { JSX } from "react";
-import logoMark from "./assets/logo-mark.svg";
+import logoMarkLight from "./assets/logo-mark-light.svg";
+import logoMarkDark from "./assets/logo-mark.svg";
 import { Favorites, RecentlyViewed } from "./components/HomeSections";
 import SchemaSearch from "./components/SchemaSearch";
 import SiteDetails, { hasSiteDetails } from "./components/SiteDetails";
+import ThemeToggle from "./components/ThemeToggle";
 import { useSchemaIndex, useSiteInfo } from "./context/data";
+import { useTheme } from "./context/theme";
 import { groupByNamespace } from "./schema/schemaIndex";
 import { DEFAULT_TITLE } from "./schema/siteInfo";
 
@@ -13,12 +16,15 @@ const Home = (): JSX.Element => {
     const index = useSchemaIndex();
     const site = useSiteInfo();
     const namespaceCount = groupByNamespace(index).length;
+    const { mode } = useTheme();
 
     return (
         <Layout className="home">
+            {/* First, as it is at the top; the search box still takes the focus. */}
+            <ThemeToggle />
             <Content className="home-content">
                 {/* Decorative: the wordmark below it already gives the name. */}
-                <img src={logoMark} className="home-mark" alt="" />
+                <img src={mode === "dark" ? logoMarkDark : logoMarkLight} className="home-mark" alt="" />
                 <h1 className="home-wordmark">{site.title ?? DEFAULT_TITLE}</h1>
                 {index.size === 0 ? (
                     <>
