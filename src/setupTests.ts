@@ -23,6 +23,9 @@ if (typeof window !== "undefined") {
     const computedStyle = window.getComputedStyle.bind(window);
     window.getComputedStyle = element => computedStyle(element);
 
+    // jsdom cannot scroll, and says so loudly when a page scrolls to its top.
+    window.scrollTo = () => undefined;
+
     // Nor ResizeObserver, which the Table uses when it can scroll sideways.
     window.ResizeObserver = window.ResizeObserver || class {
         observe(): void {}

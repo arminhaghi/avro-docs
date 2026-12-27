@@ -1,5 +1,5 @@
 import { Layout } from "antd";
-import { useCallback, useState, type JSX, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type JSX, type ReactNode } from "react";
 import { useSchemaIndex, useSiteInfo } from "../context/data";
 import AppFooter from "./AppFooter";
 import AppHeader from "./AppHeader";
@@ -46,12 +46,25 @@ const AppLayout = (props: PropsType): JSX.Element => {
     }, []);
 
     const closeMobile = useCallback(() => setMobileOpen(false), []);
+    const sidebarToggleRef = useRef<HTMLButtonElement>(null);
+    const wasMobileOpenRef = useRef(false);
+
+    // Focus goes back to the button that opens the drawer, however it was closed. Only after it was open:
+    // sidebar links also report a close on desktop.
+    useEffect(() => {
+        if (wasMobileOpenRef.current && !mobileOpen) {
+            // The header may be scrolled out of sight, and closing the drawer must not move the page.
+            sidebarToggleRef.current?.focus({ preventScroll: true });
+        }
+        wasMobileOpenRef.current = mobileOpen;
+    }, [mobileOpen]);
 
     return (
         <Layout style={{ minHeight: "100vh" }}>
             <AppHeader
                 onOpenSidebar={showSidebar ? () => setMobileOpen(true) : undefined}
                 sidebarOpen={mobileOpen}
+                sidebarToggleRef={sidebarToggleRef}
             />
             <div className="app-body">
                 {showSidebar && (

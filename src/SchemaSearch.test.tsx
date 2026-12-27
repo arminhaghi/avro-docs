@@ -1,10 +1,12 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { describe, expect, it, vi } from "vitest";
+import styles from "./App.css?raw";
 import Home from "./Home";
 import AppHeader from "./components/AppHeader";
 import { SchemaIndexContext } from "./context/data";
 import { createSchemaIndex, IndexEntry } from "./schema/schemaIndex";
+import { contrast } from "./utils/contrast";
 
 const entry = (namespace: string, name: string): IndexEntry => (
     { fullName: `${namespace}.${name}`, namespace, name, type: "record", path: `${name}.avsc` }
@@ -166,6 +168,21 @@ describe.each([
 });
 
 describe("header search box", () => {
+    // jsdom does not apply the stylesheet, so this reads its rules, and the popup's background is antd's.
+    it("says that nothing matches in a colour that can be read in both themes", async () => {
+        const search = open("header");
+
+        await search.type("Planetarium");
+
+        const message = screen.getByText("No matching schemas");
+        expect(message).toHaveClass("schema-search-empty");
+        expect(message).not.toHaveAttribute("style");
+        const colour = (scope: string) =>
+            new RegExp(`\n${scope}\\.schema-search-empty \\{\\s*color: (#[0-9a-f]{6});`).exec(styles)![1];
+        expect(contrast(colour(""), "#ffffff")).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(colour(":root\\[data-theme=\"dark\"\\] "), "#1e293b")).toBeGreaterThanOrEqual(4.5);
+    });
+
     it("clears the query and leaves the schema page with the clear button", async () => {
         const search = open("header", "/com.example.movies.Movie");
 

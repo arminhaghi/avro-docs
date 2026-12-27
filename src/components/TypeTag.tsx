@@ -14,7 +14,8 @@ const TypeTag = ({ type }: { type: TypeDescription }): JSX.Element => {
         <Tooltip
             title={type.tooltip}
             mouseEnterDelay={0.4}
-            trigger={interactive ? ["hover", "focus", "click"] : ["hover", "focus"]}
+            // A tap focuses the tag. A "click" trigger would then toggle the tooltip shut again.
+            trigger={["hover", "focus"]}
             styles={{ root: { maxWidth: 360 } }}
         >
             <Tag

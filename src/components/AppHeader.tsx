@@ -1,6 +1,6 @@
 import { MenuOutlined, MoonOutlined, SunOutlined } from "@ant-design/icons";
 import { Layout } from "antd";
-import type { JSX } from "react";
+import type { JSX, Ref } from "react";
 import { Link } from "react-router";
 import logoMark from "../assets/logo-mark.svg";
 import { useSiteInfo } from "../context/data";
@@ -11,9 +11,10 @@ import SchemaSearch from "./SchemaSearch";
 interface PropsType {
     onOpenSidebar?: () => void;
     sidebarOpen?: boolean;
+    sidebarToggleRef?: Ref<HTMLButtonElement>;
 }
 
-const AppHeader = ({ onOpenSidebar, sidebarOpen }: PropsType): JSX.Element => {
+const AppHeader = ({ onOpenSidebar, sidebarOpen, sidebarToggleRef }: PropsType): JSX.Element => {
     const { Header } = Layout;
     const { title = DEFAULT_TITLE } = useSiteInfo();
     const { mode, toggle } = useTheme();
@@ -24,6 +25,7 @@ const AppHeader = ({ onOpenSidebar, sidebarOpen }: PropsType): JSX.Element => {
         <Header className="app-header" style={{ backgroundColor: "#00092D" }} >
             {onOpenSidebar && (
                 <button
+                    ref={sidebarToggleRef}
                     type="button"
                     className="app-sidebar-toggle"
                     aria-label="Browse schemas"

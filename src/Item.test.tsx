@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation, useNavigate, type NavigateFunction } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import styles from "./App.css?raw";
@@ -177,6 +177,77 @@ describe("Item", () => {
     });
 });
 
+describe("scroll position", () => {
+    afterEach(() => {
+        vi.restoreAllMocks();
+        Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+    });
+
+    it("goes to the top when a cached type is opened", async () => {
+        const go = open("/com.example.A");
+        await requests[0].reply(found(schema("A", "fieldOfA")));
+        await go("/com.example.B");
+        await requests[1].reply(found(schema("B", "fieldOfB")));
+        const scrollTo = vi.spyOn(window, "scrollTo");
+
+        await go("/com.example.A");
+
+        expect(requests).toHaveLength(2);
+        expect(scrollTo).toHaveBeenCalledExactlyOnceWith(0, 0);
+    });
+
+    it("goes to the top when another type of the same file replaces the page", async () => {
+        await load("/com.example.A");
+        const scrollTo = vi.spyOn(window, "scrollTo");
+
+        await act(async () => {
+            await router("/com.example.Hash?source=com.example.A", { replace: true });
+        });
+
+        expect(scrollTo).toHaveBeenCalledExactlyOnceWith(0, 0);
+    });
+
+    it("is left to the browser on first load and on Back and Forward", async () => {
+        const scrollTo = vi.spyOn(window, "scrollTo");
+        const go = await load("/com.example.A");
+        expect(scrollTo).not.toHaveBeenCalled();
+        await go("/com.example.Hash?source=com.example.A");
+        scrollTo.mockClear();
+
+        await act(async () => {
+            await router(-1);
+        });
+        await act(async () => {
+            await router(1);
+        });
+
+        expect(url).toBe("/com.example.Hash?source=com.example.A");
+        expect(scrollTo).not.toHaveBeenCalled();
+    });
+
+    it("stays where it is when only the view or the field changes", async () => {
+        const go = await load("/com.example.A");
+        const scrollTo = vi.spyOn(window, "scrollTo");
+
+        choose("JSON");
+        choose("Docs");
+        await go("/com.example.A?field=hash");
+
+        expect(scrollTo).not.toHaveBeenCalled();
+    });
+
+    it("still ends on the field that a link to a cached page names", async () => {
+        const scrolls: string[] = [];
+        vi.spyOn(window, "scrollTo").mockImplementation(() => scrolls.push("top"));
+        Element.prototype.scrollIntoView = () => scrolls.push("field");
+        await load("/com.example.Hash?source=com.example.A");
+
+        fireEvent.click(screen.getByRole("link", { name: "Child.digest" }));
+
+        await waitFor(() => expect(scrolls).toEqual(["top", "field"]));
+    });
+});
+
 describe("Record table", () => {
     const record = {
         type: "record",
@@ -236,15 +307,26 @@ describe("Record table", () => {
         expect(screen.getByText("uuid")).toHaveStyle({ backgroundColor: "#767676" });
     });
 
-    it("opens a logical type tooltip on click for touch devices", async () => {
+    // A tap focuses the tag and then clicks it: the click must not close what the focus opened.
+    it("keeps a logical type tooltip open on tap for touch devices", async () => {
         open("/com.example.A");
         await requests[0].reply(found({ ...record, fields: [{ name: "id", type: { type: "string", logicalType: "uuid" } }] }));
 
         const tag = screen.getByText("uuid").closest(".ant-tag")!;
         expect(tag).toHaveClass("type-tag-interactive");
-        fireEvent.click(tag);
+        vi.useFakeTimers();
+        await act(async () => (tag as HTMLElement).focus());
+        await act(async () => {
+            fireEvent.click(tag);
+        });
+        await act(async () => {
+            vi.advanceTimersByTime(1000);
+        });
+        vi.useRealTimers();
 
-        expect(await screen.findByRole("tooltip")).toHaveTextContent("Logical type on STRING: unicode character sequence");
+        // What antd marks the tag with while its tooltip is open; a closed tooltip stays in the document.
+        expect(tag).toHaveClass("ant-tooltip-open");
+        expect(screen.getByRole("tooltip")).toHaveTextContent("Logical type on STRING: unicode character sequence");
     });
 
     it("opens links in documentation in a new tab", async () => {
@@ -718,6 +800,53 @@ describe("Record toolbar and aliases", () => {
         expect(screen.getByText("deepTarget")).toBeInTheDocument();
         expect(screen.queryByText("alpha")).not.toBeInTheDocument();
         expect(screen.getByText("1 matching")).toBeInTheDocument();
+    });
+
+    const filter = (value: string) =>
+        fireEvent.change(screen.getByRole("searchbox", { name: "Filter fields" }), { target: { value } });
+    const toggle = (fieldName: string) => fireEvent.click(
+        document.querySelector(`[data-row-key^="${fieldName}-"] button.ant-table-row-expand-icon`)!,
+    );
+
+    it("expands and collapses the rows of a filtered table", async () => {
+        open("/com.example.A");
+        await requests[0].reply(found(complexSchema));
+
+        filter("nested");
+        expect(screen.queryByText("deepTarget")).not.toBeInTheDocument();
+        toggle("nested");
+        expect(screen.getByText("deepTarget")).toBeInTheDocument();
+        toggle("nested");
+        expect(screen.queryByText("deepTarget")).not.toBeInTheDocument();
+
+        filter("tags");
+        toggle("tags");
+        expect(screen.getByText("ONE")).toBeInTheDocument();
+    });
+
+    it("collapses a row that the filter expanded, until the filter changes", async () => {
+        open("/com.example.A");
+        await requests[0].reply(found(complexSchema));
+
+        filter("deepTarget");
+        toggle("nested");
+        expect(screen.queryByText("deepTarget")).not.toBeInTheDocument();
+
+        filter("deep");
+        expect(screen.getByText("deepTarget")).toBeInTheDocument();
+    });
+
+    it("leaves the unfiltered table as it was once the filter is cleared", async () => {
+        open("/com.example.A");
+        await requests[0].reply(found(complexSchema));
+        toggle("tags");
+
+        filter("nested");
+        toggle("nested");
+        filter("");
+
+        expect(screen.getByText("ONE")).toBeInTheDocument();
+        expect(screen.queryByText("deepTarget")).not.toBeInTheDocument();
     });
 });
 

@@ -9,6 +9,7 @@ export async function copyText(text: string): Promise<void> {
         }
     }
 
+    const focused = document.activeElement;
     const textarea = document.createElement("textarea");
     textarea.value = text;
     textarea.readOnly = true;
@@ -28,5 +29,9 @@ export async function copyText(text: string): Promise<void> {
         }
     } finally {
         textarea.remove();
+        // Removing the textarea leaves focus on the body, and a keyboard user would lose their place.
+        if (focused instanceof HTMLElement) {
+            focused.focus({ preventScroll: true });
+        }
     }
 }

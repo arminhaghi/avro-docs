@@ -48,6 +48,7 @@ const SchemaSidebar = ({ mobileOpen, onMobileClose, collapsed, onToggleCollapsed
     const { item } = useParams<{ item?: string }>();
     const location = useLocation();
     const activeRef = useRef<HTMLAnchorElement>(null);
+    const closeRef = useRef<HTMLButtonElement>(null);
 
     const [filter, setFilter] = useState("");
     const deferredFilter = useDeferredValue(filter);
@@ -86,6 +87,13 @@ const SchemaSidebar = ({ mobileOpen, onMobileClose, collapsed, onToggleCollapsed
         window.addEventListener("keydown", onKeyDown);
         return () => window.removeEventListener("keydown", onKeyDown);
     }, [mobileOpen, onMobileClose]);
+
+    // The drawer covers the page, so the keyboard goes with it. It is only ever opened on narrow screens.
+    useEffect(() => {
+        if (mobileOpen) {
+            closeRef.current?.focus({ preventScroll: true });
+        }
+    }, [mobileOpen]);
 
     useEffect(() => {
         activeRef.current?.scrollIntoView?.({ block: "nearest" });
@@ -164,6 +172,7 @@ const SchemaSidebar = ({ mobileOpen, onMobileClose, collapsed, onToggleCollapsed
                         {collapsed ? <RightOutlined aria-hidden /> : <LeftOutlined aria-hidden />}
                     </button>
                     <button
+                        ref={closeRef}
                         type="button"
                         className="sidebar-close-btn"
                         aria-label="Close schema list"

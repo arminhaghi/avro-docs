@@ -216,6 +216,8 @@ const Record = ({ definition, context }: PropsType): JSX.Element => {
     const targetField = searchParams.get("field") || undefined;
     const [query, setQuery] = useState("");
     const [expandedKeys, setExpandedKeys] = useState<Key[]>([]);
+    // What the reader opened and closed while filtering. It holds for that filter only, not the unfiltered table.
+    const [filterExpanded, setFilterExpanded] = useState<{ needle: string; keys: Key[] }>();
     const wrapperRef = useRef<HTMLDivElement>(null);
 
     const { rows, columns, allExpandableKeys } = useMemo(() => {
@@ -256,7 +258,7 @@ const Record = ({ definition, context }: PropsType): JSX.Element => {
     const shownRows = filtered ? filtered.rows : rows;
     const autoExpanded = highlightedTarget && dismissedTarget !== targetField ? highlightedTarget.ancestors : [];
     const effectiveExpandedKeys = filtered
-        ? filtered.expanded
+        ? filterExpanded?.needle === needle ? filterExpanded.keys : filtered.expanded
         : autoExpanded.length > 0
             ? Array.from(new Set([...expandedKeys, ...autoExpanded]))
             : expandedKeys;
@@ -314,12 +316,14 @@ const Record = ({ definition, context }: PropsType): JSX.Element => {
                     indentSize: INDENT,
                     expandedRowKeys: effectiveExpandedKeys,
                     onExpandedRowsChange: keys => {
-                        if (!filtered) {
-                            if (targetField) {
-                                setDismissedTarget(targetField);
-                            }
-                            setExpandedKeys([...keys]);
+                        if (filtered) {
+                            setFilterExpanded({ needle, keys: [...keys] });
+                            return;
                         }
+                        if (targetField) {
+                            setDismissedTarget(targetField);
+                        }
+                        setExpandedKeys([...keys]);
                     },
                 }}
             />

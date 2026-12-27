@@ -44,6 +44,19 @@ describe("copyText", () => {
         expect(execCommand).toHaveBeenCalledWith("copy");
     });
 
+    it.each([["succeeds", true], ["fails", false]])("gives focus back when the fallback %s", async (_how, copied) => {
+        const button = document.body.appendChild(document.createElement("button"));
+        button.focus();
+        const focus = vi.spyOn(button, "focus");
+        document.execCommand = vi.fn(() => copied);
+
+        await copyText("text").catch(() => undefined);
+
+        expect(button).toHaveFocus();
+        expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+        button.remove();
+    });
+
     it("throws when both clipboard API and execCommand fail", async () => {
         const writeText = vi.fn().mockRejectedValue(new Error("denied"));
         Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });

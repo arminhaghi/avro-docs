@@ -1,6 +1,6 @@
 import { Spin } from "antd";
-import { useEffect, useMemo, useState, type JSX } from "react";
-import { useParams, useLocation } from "react-router";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type JSX } from "react";
+import { useParams, useLocation, useNavigationType } from "react-router";
 import Enum from "./components/Enum";
 import ErrorBoundary from "./components/ErrorBoundary";
 import Fixed from "./components/Fixed";
@@ -149,9 +149,21 @@ const Item = (): JSX.Element => {
     // The route that renders this page always has the parameter.
     const item = useParams<{ item: string }>().item!;
     const source = new URLSearchParams(useLocation().search).get("source") || undefined;
+    const page = `${item}?${source ?? ""}`;
+    const navigationType = useNavigationType();
+    const shownPageRef = useRef<string>(undefined);
+
+    // A cached schema is shown at once, so no loading state collapses the page and resets the scroll.
+    // Back, Forward and the first load (POP) are left to the browser's own restoration.
+    useLayoutEffect(() => {
+        if (shownPageRef.current !== page && navigationType !== "POP") {
+            window.scrollTo(0, 0);
+        }
+        shownPageRef.current = page;
+    }, [page, navigationType]);
 
     return (
-        <ErrorBoundary key={`${item}?${source ?? ""}`}>
+        <ErrorBoundary key={page}>
             <SchemaPage item={item} source={source} />
         </ErrorBoundary>
     );

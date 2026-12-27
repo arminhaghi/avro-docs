@@ -479,6 +479,10 @@ a.sidebar-link:focus-visible {
   }
 }
 
+.schema-search-empty {
+  color: #a53a00;
+}
+
 .app-header-search {
   flex: 1 1 240px;
   min-width: 0;
@@ -1525,7 +1529,9 @@ a.ref-link:focus-visible {
     max-height: 100vh;
     width: min(300px, 85vw);
     transform: translateX(-100%);
-    transition: transform 0.2s ease;
+    /* Hidden takes the closed drawer out of the tab order; only once it has slid out, so that it is seen to. */
+    visibility: hidden;
+    transition: transform 0.2s ease, visibility 0s linear 0.2s;
     box-shadow: 0 8px 24px rgba(0, 9, 45, 0.25);
   }
 
@@ -1539,6 +1545,9 @@ a.ref-link:focus-visible {
 
   .schema-sidebar.is-mobile-open {
     transform: translateX(0);
+    visibility: visible;
+    /* Visible at once, so that it can take focus as it opens. */
+    transition: transform 0.2s ease;
   }
 
   .sidebar-collapse-btn {
@@ -1605,6 +1614,10 @@ a.ref-link:focus-visible {
 
 :root[data-theme="dark"] .ant-select-dropdown.schema-search-popup .ant-select-item-group {
   color: #94a3b8;
+}
+
+:root[data-theme="dark"] .schema-search-empty {
+  color: #fb923c;
 }
 
 :root[data-theme="dark"] .ant-layout-header.app-header .ant-select.schema-search .ant-select-placeholder,

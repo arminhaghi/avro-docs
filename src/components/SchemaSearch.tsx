@@ -85,7 +85,7 @@ const SchemaSearch = ({ shortcut, ...props }: PropsType): JSX.Element => {
                     </span>
                 );
             }}
-            notFoundContent={<p style={{ color: "#a53a00" }}>No matching schemas</p>}
+            notFoundContent={<p className="schema-search-empty">No matching schemas</p>}
             onSelect={value => {
                 setQuery("");
                 navigate(`/${value}`);
