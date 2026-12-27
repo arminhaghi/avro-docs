@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { collectNamedTypes, findUndefinedNames, toNamedDefinition } from "./collect";
+import { collectNamedTypes, findReferences, findUndefinedNames, toNamedDefinition } from "./collect";
 import { describeType, SchemaContext, TypeDescription } from "./describe";
 import { resolveName, resolveReference } from "./names";
 import { buildEnumRows, buildFieldRows, FieldRow } from "./rows";
@@ -128,6 +128,34 @@ describe("findUndefinedNames", () => {
         ], { namespace: "com.example" });
 
         expect(findUndefinedNames(schema)).toEqual(["com.inner.Hash"]);
+    });
+});
+
+describe("findReferences", () => {
+    it("finds inline definitions and string references across arrays, maps, and nullable unions without transitivity", () => {
+        const schema = record("Top", [
+            field("direct", fixed("Hash")),
+            field("wrapped", array(["null", map("Hash")])),
+            field("nested", record("Child", [
+                field("digest", "Hash"),
+                field("twice", ["Hash", array("Hash")]),
+            ])),
+            field("other", record("Other", [
+                field("cross", "com.example.Hash"),
+            ], { namespace: "com.other" })),
+        ], { namespace: "com.example" });
+
+        expect(findReferences(schema, "com.example.Hash")).toEqual([
+            { recordFullName: "com.example.Top", recordName: "Top", fieldName: "direct" },
+            { recordFullName: "com.example.Top", recordName: "Top", fieldName: "wrapped" },
+            { recordFullName: "com.example.Child", recordName: "Child", fieldName: "digest" },
+            { recordFullName: "com.example.Child", recordName: "Child", fieldName: "twice" },
+            { recordFullName: "com.other.Other", recordName: "Other", fieldName: "cross" },
+        ]);
+    });
+
+    it("returns an empty list when nothing uses the type", () => {
+        expect(findReferences(record("Top", []), "com.example.Missing")).toEqual([]);
     });
 });
 

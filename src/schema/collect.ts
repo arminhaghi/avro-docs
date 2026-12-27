@@ -84,3 +84,56 @@ export function findUndefinedNames(schema: unknown): string[] {
     walkSchema(schema, definition => defined.add(definition.fullName), fullName => used.add(fullName));
     return Array.from(used).filter(fullName => !defined.has(fullName));
 }
+
+export interface FieldReference {
+    recordFullName: string;
+    recordName: string;
+    fieldName: string;
+}
+
+/** Whether a field's type directly uses `targetFullName` (without descending into inline record fields). */
+function fieldUsesType(node: unknown, namespace: string, targetFullName: string): boolean {
+    if (typeof node === "string") {
+        return !isPrimitiveName(node) && !complexKinds.has(node) && resolveReference(node, namespace) === targetFullName;
+    }
+    if (Array.isArray(node)) {
+        return node.some(branch => fieldUsesType(branch, namespace, targetFullName));
+    }
+    if (!isObject(node)) {
+        return false;
+    }
+    const inline = toNamedDefinition(node, namespace);
+    if (inline) {
+        return inline.fullName === targetFullName;
+    }
+    if (node.type === "array") {
+        return fieldUsesType(node.items, namespace, targetFullName);
+    }
+    if (node.type === "map") {
+        return fieldUsesType(node.values, namespace, targetFullName);
+    }
+    return fieldUsesType(node.type, namespace, targetFullName);
+}
+
+/** Every record field inside `schema` whose type directly uses `targetFullName`. */
+export function findReferences(schema: unknown, targetFullName: string): FieldReference[] {
+    const references: FieldReference[] = [];
+    for (const definition of collectNamedTypes(schema).values()) {
+        if (definition.kind !== "record") {
+            continue;
+        }
+        const seen = new Set<string>();
+        for (const field of fieldsOf(definition)) {
+            const fieldName = typeof field.name === "string" ? field.name : "";
+            if (!seen.has(fieldName) && fieldUsesType(field.type, definition.namespace, targetFullName)) {
+                seen.add(fieldName);
+                references.push({
+                    recordFullName: definition.fullName,
+                    recordName: definition.name,
+                    fieldName,
+                });
+            }
+        }
+    }
+    return references;
+}

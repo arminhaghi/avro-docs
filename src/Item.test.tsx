@@ -732,6 +732,29 @@ describe("Copy FQN", () => {
     });
 });
 
+describe("Referenced by links", () => {
+    it("lists referring top-level and nested fields on a nested type page and highlights on click", async () => {
+        await load("/com.example.Hash?source=com.example.A");
+
+        const nav = screen.getByRole("navigation", { name: "Referenced by" });
+        const topLink = nav.querySelector("a[href=\"/com.example.A?field=hash\"]");
+        const nestedLink = screen.getByRole("link", { name: "Child.digest" });
+        expect(topLink).toHaveTextContent("A.hash");
+        expect(nestedLink).toHaveAttribute("href", "/com.example.Child?source=com.example.A&field=digest");
+
+        fireEvent.click(nestedLink!);
+
+        expect(url).toBe("/com.example.Child?source=com.example.A&field=digest");
+        expect(screen.getByText("digest").closest("tr")).toHaveClass("is-highlighted-row");
+    });
+
+    it("omits Referenced by on a top-level schema page", async () => {
+        await load("/com.example.A");
+
+        expect(screen.queryByRole("navigation", { name: "Referenced by" })).not.toBeInTheDocument();
+    });
+});
+
 describe("ErrorBoundary", () => {
     it("shows a message instead of a blank page", () => {
         console.error = () => undefined;
