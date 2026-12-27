@@ -40,6 +40,8 @@ const record = (name: string, fields: unknown[] = []) =>
 const entry = (name: string, file: string, type = "record") =>
     ({ fullName: `com.example.sky.${name}`, namespace: "com.example.sky", name, type, path: file });
 
+const phase = JSON.stringify({ type: "enum", name: "Phase", namespace: "com.example.sky", symbols: ["NEW", "FULL"] });
+
 const appPage = "<!doctype html><head><title>Avro Docs</title></head><body><div id=\"root\"></div></body>";
 
 const siteArgs = ["--title", "Sky Survey", "--repo-url", "https://example.com/sky", "--release", "1.4.2"];
@@ -47,8 +49,6 @@ const siteInfo = { title: "Sky Survey", repoUrl: "https://example.com/sky", rele
 
 const awkwardTitle = "</title><script>alert(\"$&\")</script> & co";
 const awkwardElement = "<title>&lt;/title&gt;&lt;script&gt;alert(\"$&amp;\")&lt;/script&gt; &amp; co</title>";
-
-const phase = JSON.stringify({ type: "enum", name: "Phase", namespace: "com.example.sky", symbols: ["NEW", "FULL"] });
 
 const addSchemas = () => {
     write(path.join(schemas, "planets", "Planet.avsc"), record("Planet"));
@@ -66,6 +66,11 @@ const run = (...args: string[]) => main(args, {
 const build = (...more: string[]) => run("build", "--schemas", schemas, "--out", out, ...more);
 
 const index = () => JSON.parse(read(path.join(out, "schema-index.json")));
+const references = () => JSON.parse(read(path.join(out, "schema-references.json"))).references;
+
+/** A record that uses an enum, which it defines. */
+const survey = record("Survey", [{ name: "phase", type: JSON.parse(phase) }]);
+const surveyUsesPhase = { "com.example.sky.Phase": { "com.example.sky.Survey": { phase: "" } } };
 
 beforeEach(() => {
     root = fs.realpathSync(fs.mkdtempSync(path.join(tmpdir(), "schema-cli-")));
@@ -96,6 +101,7 @@ describe("build", () => {
             "avro/planets/moons/Moon.avsc",
             "index.html",
             "schema-index.json",
+            "schema-references.json",
         ]);
         expect(index()).toEqual({
             schemas: [
@@ -109,6 +115,22 @@ describe("build", () => {
         expect(read(path.join(out, "index.html"))).toBe(read(path.join(appFolder, "index.html")));
         expect(stderr).toEqual([]);
         expect(stdout).toEqual([`Indexed 3 of 3 schema files. The site was written to ${out}`]);
+    });
+
+    it("writes which fields use each type, compactly, and writes it anew on a rebuild", async () => {
+        addSchemas();
+        write(path.join(schemas, "Survey.avsc"), survey);
+
+        expect(await build()).toBe(0);
+
+        expect(read(path.join(out, "schema-references.json")))
+            .toBe(`${JSON.stringify({ references: surveyUsesPhase })}\n`);
+
+        fs.rmSync(path.join(schemas, "Survey.avsc"));
+
+        expect(await build()).toBe(0);
+
+        expect(references()).toEqual({});
     });
 
     it("takes the short option names", async () => {
@@ -158,7 +180,8 @@ describe("build", () => {
 
         expect(stderr).toEqual([`Warning: No .avsc files were found in ${schemas}`]);
         expect(index()).toEqual({ schemas: [] });
-        expect(filesIn(out)).toEqual(["assets/app.js", "index.html", "schema-index.json"]);
+        expect(filesIn(out)).toEqual(["assets/app.js", "index.html", "schema-index.json", "schema-references.json"]);
+        expect(references()).toEqual({});
     });
 
     it.each([
@@ -235,8 +258,20 @@ describe("build", () => {
                 "avro/planets/Planet.avsc",
                 "index.html",
                 "schema-index.json",
+                "schema-references.json",
             ]);
             expect(index().schemas).toHaveLength(2);
+        });
+
+        it("accepts the output of an earlier version, which has no list of references", async () => {
+            addSchemas();
+            write(path.join(schemas, "Survey.avsc"), survey);
+            expect(await build()).toBe(0);
+            fs.rmSync(path.join(out, "schema-references.json"));
+
+            expect(await build()).toBe(0);
+
+            expect(references()).toEqual(surveyUsesPhase);
         });
 
         it("leaves itself out of the schemas when it is inside the schema folder", async () => {
@@ -381,6 +416,18 @@ describe("site options", () => {
         expect(Object.keys(await (await fetch(new URL("schema-index.json", url))).json())).toEqual(["schemas"]);
         expect(await (await fetch(url)).text()).toContain("<title>Avro Docs</title>");
     });
+
+    it("supports --no-sidebar on build and serve", async () => {
+        expect(await build("--no-sidebar")).toBe(0);
+        expect(index().sidebar).toBe(false);
+
+        expect(await build()).toBe(0);
+        expect("sidebar" in index()).toBe(false);
+
+        expect(await run("serve", "-s", schemas, "-p", "0", "--host", "127.0.0.1", "--no-sidebar")).toBe(0);
+        const url = stdout.at(-2)!.split(" at ")[1];
+        expect((await (await fetch(new URL("schema-index.json", url))).json()).sidebar).toBe(false);
+    });
 });
 
 describe("withTitle", () => {
@@ -403,6 +450,8 @@ describe("usage", () => {
         [["build", "--out", "b"], "Missing required option '--schemas <folder>'."],
         [["serve"], "Missing required option '--schemas <folder>'."],
         [["build", "--schemas", "a", "--out", "b", "--subtitle", "Sky"], "Unknown option '--subtitle'."],
+        [["build", "--schemas", "a", "--out", "b", "--sidebar"], "Unknown option '--sidebar'."],
+        [["serve", "--schemas", "a", "--sidebar"], "Unknown option '--sidebar'."],
         [["build", "--schemas"], "Option '-s, --schemas <value>' argument missing."],
         [["publish"], "Unknown command 'publish'."],
         [["--strict"], "Missing command."],
@@ -482,6 +531,22 @@ describe("serve", () => {
         expect(file.headers.get("content-type")).toBe("application/json; charset=utf-8");
         expect(file.headers.get("cache-control")).toBe("no-store");
         expect(await file.text()).toBe(record("Planet"));
+        expect(filesIn(root)).toEqual(before);
+    });
+
+    it("serves which fields use each type, as the folder is at the time", async () => {
+        await start();
+        expect(await (await get("schema-references.json")).json()).toEqual({ references: {} });
+
+        write(path.join(schemas, "Survey.avsc"), survey);
+        const before = filesIn(root);
+
+        const reply = await get("schema-references.json");
+        expect(reply.headers.get("content-type")).toBe("application/json; charset=utf-8");
+        expect(reply.headers.get("cache-control")).toBe("no-store");
+        expect(await reply.json()).toEqual({ references: surveyUsesPhase });
+        expect((await get("schema-references.json", { method: "HEAD" })).status).toBe(200);
+        expect((await get("avro/schema-references.json")).status).toBe(404);
         expect(filesIn(root)).toEqual(before);
     });
 

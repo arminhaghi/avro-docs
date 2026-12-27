@@ -1,10 +1,12 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { describe, expect, it, vi } from "vitest";
+import styles from "./App.css?raw";
 import Home from "./Home";
 import AppHeader from "./components/AppHeader";
 import { SchemaIndexContext } from "./context/data";
 import { createSchemaIndex, IndexEntry } from "./schema/schemaIndex";
+import { contrast } from "./utils/contrast";
 
 const entry = (namespace: string, name: string): IndexEntry => (
     { fullName: `${namespace}.${name}`, namespace, name, type: "record", path: `${name}.avsc` }
@@ -60,10 +62,14 @@ const open = (box: "home" | "header", path = "/") => {
 };
 
 /** The headings and names in the list, from the top. */
-const listed = () => Array.from(document.querySelectorAll(".ant-select-item"), item => item.textContent);
+const listed = () => Array.from(document.querySelectorAll(".ant-select-item"), item =>
+    item.querySelector(".search-option-name")?.textContent ?? item.textContent);
 
 /** The name in the option that the arrow keys and Enter act on. */
-const highlighted = () => document.querySelector(".ant-select-item-option-active")?.textContent;
+const highlighted = () => {
+    const active = document.querySelector(".ant-select-item-option-active");
+    return active?.querySelector(".search-option-name")?.textContent ?? active?.textContent;
+};
 
 describe.each([
     ["home page", "home", "/"],
@@ -162,6 +168,21 @@ describe.each([
 });
 
 describe("header search box", () => {
+    // jsdom does not apply the stylesheet, so this reads its rules, and the popup's background is antd's.
+    it("says that nothing matches in a colour that can be read in both themes", async () => {
+        const search = open("header");
+
+        await search.type("Planetarium");
+
+        const message = screen.getByText("No matching schemas");
+        expect(message).toHaveClass("schema-search-empty");
+        expect(message).not.toHaveAttribute("style");
+        const colour = (scope: string) =>
+            new RegExp(`\n${scope}\\.schema-search-empty \\{\\s*color: (#[0-9a-f]{6});`).exec(styles)![1];
+        expect(contrast(colour(""), "#ffffff")).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(colour(":root\\[data-theme=\"dark\"\\] "), "#1e293b")).toBeGreaterThanOrEqual(4.5);
+    });
+
     it("clears the query and leaves the schema page with the clear button", async () => {
         const search = open("header", "/com.example.movies.Movie");
 
@@ -174,5 +195,25 @@ describe("header search box", () => {
 
         expect(search.path()).toBe("/");
         expect(search.input()).toHaveValue("");
+    });
+
+    it("does not show a raw full name for a nested type", () => {
+        const search = open("header", "/com.example.movies.NestedType");
+
+        expect(search.input()).toHaveValue("");
+        expect(screen.queryByText("com.example.movies.NestedType")).not.toBeInTheDocument();
+    });
+
+    it("focuses on / outside editable fields and on Cmd/Ctrl+K", () => {
+        const search = open("header", "/com.example.movies.Movie");
+
+        expect(search.input()).not.toHaveFocus();
+        fireEvent.keyDown(document.body, { key: "/" });
+        expect(search.input()).toHaveFocus();
+
+        search.input().blur();
+        expect(search.input()).not.toHaveFocus();
+        fireEvent.keyDown(document.body, { key: "k", ctrlKey: true });
+        expect(search.input()).toHaveFocus();
     });
 });

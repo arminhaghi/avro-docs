@@ -21,6 +21,7 @@ const problems = [
     ...paths.some(path => /^dist\/app\/assets\/.+\.js$/.test(path)) ? [] : ["dist/app/assets/ has no script"],
     ...paths.filter(path => path.endsWith(".avsc")).map(path => `${path} is a schema file`),
     ...paths.filter(path => path.split("/").pop() === "schema-index.json").map(path => `${path} is a schema list`),
+    ...paths.filter(path => path.split("/").pop() === "schema-references.json").map(path => `${path} is a list of references`),
     ...["dependencies", "optionalDependencies", "peerDependencies"]
         .filter(key => Object.keys(manifest[key] ?? {}).length > 0)
         .map(key => `package.json has ${key}; what the app needs belongs in devDependencies`),

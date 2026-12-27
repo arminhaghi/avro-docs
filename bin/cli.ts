@@ -11,7 +11,7 @@ const DEFAULT_PORT = 4173;
 const DEFAULT_HOST = "localhost";
 
 // The second line of a usage line, under the first option.
-const siteUsage = `\n${" ".repeat(COMMAND.length + 9)}[--title <text>] [--repo-url <url>] [--release <text>]`;
+const siteUsage = `\n${" ".repeat(COMMAND.length + 9)}[--title <text>] [--repo-url <url>] [--release <text>] [--no-sidebar]`;
 
 const help = `Turns a folder of Apache Avro schemas (.avsc) into a static documentation site.
 
@@ -33,6 +33,7 @@ Options:
       --title <text>      Name of the site, up to ${MAX_TITLE_LENGTH} characters (default ${DEFAULT_TITLE})
       --repo-url <url>    Link to the repository of the schemas, http or https
       --release <text>    Version of the schemas to show, up to ${MAX_RELEASE_LENGTH} characters
+      --no-sidebar        Hide the schema browser sidebar on type pages
   -h, --help              Show this help
   -v, --version           Show the version
 
@@ -48,11 +49,12 @@ const options = {
     title: { type: "string" },
     "repo-url": { type: "string" },
     release: { type: "string" },
+    "no-sidebar": { type: "boolean" },
     help: { type: "boolean", short: "h" },
     version: { type: "boolean", short: "v" },
 } as const;
 
-const siteOptions = ["title", "repo-url", "release"];
+const siteOptions = ["title", "repo-url", "release", "no-sidebar"];
 const commandOptions: Record<string, string[] | undefined> = {
     build: ["schemas", "out", "strict", ...siteOptions],
     serve: ["schemas", "port", "host", ...siteOptions],
@@ -135,6 +137,7 @@ export async function main(argv: string[], io: Io): Promise<number> {
         title: checked.title.value,
         repoUrl: checked["repo-url"].value,
         release: checked.release.value,
+        sidebar: values["no-sidebar"] ? false : undefined,
     };
     const schemaFolder = path.resolve(schemas);
 

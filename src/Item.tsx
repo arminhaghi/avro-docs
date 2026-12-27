@@ -1,6 +1,6 @@
 import { Spin } from "antd";
-import { useEffect, useMemo, useState, type JSX } from "react";
-import { useParams, useLocation } from "react-router";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type JSX } from "react";
+import { useParams, useLocation, useNavigationType } from "react-router";
 import Enum from "./components/Enum";
 import ErrorBoundary from "./components/ErrorBoundary";
 import Fixed from "./components/Fixed";
@@ -9,8 +9,24 @@ import SchemaError from "./components/SchemaError";
 import TypePage from "./components/TypePage";
 import { useSchemaIndex } from "./context/data";
 import { collectNamedTypes, toNamedDefinition } from "./schema/collect";
-import { schemaUrl } from "./schema/schemaIndex";
+import { SchemaIndex, schemaUrl } from "./schema/schemaIndex";
 import { standaloneSchema } from "./schema/standalone";
+
+/** Loaded schema JSON per index instance, so moving between types in one file does not refetch it. */
+const schemaCache = new WeakMap<SchemaIndex, Map<string, unknown>>();
+
+function getCachedSchema(index: SchemaIndex, path: string): unknown {
+    return schemaCache.get(index)?.get(path);
+}
+
+function setCachedSchema(index: SchemaIndex, path: string, schema: unknown): void {
+    let entries = schemaCache.get(index);
+    if (!entries) {
+        entries = new Map();
+        schemaCache.set(index, entries);
+    }
+    entries.set(path, schema);
+}
 
 interface PageProps {
     item: string;
@@ -46,10 +62,13 @@ function readSchema(schema: unknown, { item, source }: PageProps) {
 const SchemaPage = ({ item, source }: PageProps): JSX.Element => {
     const index = useSchemaIndex();
     const path = index.get(source ?? item)?.path;
-    const [state, setState] = useState<LoadState>({ status: "loading" });
+    const cached = path === undefined ? undefined : getCachedSchema(index, path);
+    const [state, setState] = useState<LoadState>(() =>
+        cached !== undefined ? { status: "loaded", schema: cached } : { status: "loading" },
+    );
 
     useEffect(() => {
-        if (path === undefined) {
+        if (path === undefined || cached !== undefined) {
             return;
         }
         // Aborting on cleanup also makes sure a late response is ignored.
@@ -60,11 +79,16 @@ const SchemaPage = ({ item, source }: PageProps): JSX.Element => {
                     headers: { Accept: "application/json" },
                     signal: controller.signal,
                 });
-                const next: LoadState = response.ok
-                    ? { status: "loaded", schema: await response.json() }
-                    : { status: "failed", message: NOT_FOUND };
+                if (!response.ok) {
+                    if (!controller.signal.aborted) {
+                        setState({ status: "failed", message: NOT_FOUND });
+                    }
+                    return;
+                }
+                const schema: unknown = await response.json();
                 if (!controller.signal.aborted) {
-                    setState(next);
+                    setCachedSchema(index, path, schema);
+                    setState({ status: "loaded", schema });
                 }
             } catch (error) {
                 if (!controller.signal.aborted) {
@@ -75,7 +99,7 @@ const SchemaPage = ({ item, source }: PageProps): JSX.Element => {
         };
         load();
         return () => controller.abort();
-    }, [path]);
+    }, [index, path, cached]);
 
     const page = useMemo(
         () => state.status === "loaded" ? readSchema(state.schema, { item, source }) : undefined,
@@ -121,9 +145,21 @@ const Item = (): JSX.Element => {
     // The route that renders this page always has the parameter.
     const item = useParams<{ item: string }>().item!;
     const source = new URLSearchParams(useLocation().search).get("source") || undefined;
+    const page = `${item}?${source ?? ""}`;
+    const navigationType = useNavigationType();
+    const shownPageRef = useRef<string>(undefined);
+
+    // A cached schema is shown at once, so no loading state collapses the page and resets the scroll.
+    // Back, Forward and the first load (POP) are left to the browser's own restoration.
+    useLayoutEffect(() => {
+        if (shownPageRef.current !== page && navigationType !== "POP") {
+            window.scrollTo(0, 0);
+        }
+        shownPageRef.current = page;
+    }, [page, navigationType]);
 
     return (
-        <ErrorBoundary key={`${item}?${source ?? ""}`}>
+        <ErrorBoundary key={page}>
             <SchemaPage item={item} source={source} />
         </ErrorBoundary>
     );

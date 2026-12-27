@@ -197,6 +197,17 @@ describe("site details", () => {
         expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Avro Docs");
         expect(footer()).toBeNull();
         expect(screen.queryByRole("contentinfo")).not.toBeInTheDocument();
+        expect(screen.getByRole("navigation", { name: "Schemas" })).toBeInTheDocument();
+    });
+
+    it("hides the sidebar and mobile browse button when sidebar is false", async () => {
+        openPage();
+
+        await reply({ sidebar: false });
+
+        expect(screen.queryByRole("navigation", { name: "Schemas" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Browse schemas" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("contentinfo")).not.toBeInTheDocument();
     });
 
     it("keeps the plain credit under the default title, whatever else is set", async () => {

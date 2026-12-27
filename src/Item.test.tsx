@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation, useNavigate, type NavigateFunction } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import styles from "./App.css?raw";
@@ -30,6 +30,8 @@ const missing: Reply = { ok: false, json: () => Promise.reject(new Error("no bod
 
 /** A fetch stand-in whose requests are answered by the test, in any order. */
 let requests: { url: string; reply: (reply: Reply) => Promise<void> }[] = [];
+/** The requests for the references, kept apart from those for schema files. ReferencedBy has its own tests. */
+let referenceRequests: typeof requests = [];
 const realFetch = window.fetch;
 const realConsoleError = console.error;
 
@@ -40,8 +42,9 @@ let router!: NavigateFunction;
 beforeEach(() => {
     localStorage.clear();
     requests = [];
+    referenceRequests = [];
     window.fetch = ((url: string) => new Promise<Reply>(resolve => {
-        requests.push({
+        (url.endsWith("/schema-references.json") ? referenceRequests : requests).push({
             url,
             reply: async (reply) => {
                 await act(async () => {
@@ -149,13 +152,24 @@ describe("Item", () => {
     it("reloads when only the source parameter changes", async () => {
         const go = open("/com.example.AHash?source=com.example.A");
         await requests[0].reply(found(schema("A", "fieldOfA")));
-        expect(screen.getByText("Size 8")).toBeInTheDocument();
+        expect(screen.getByText("8 bytes")).toBeInTheDocument();
 
         await go("/com.example.AHash?source=com.example.B");
         await requests[1].reply(found(schema("B", "fieldOfB")));
 
-        expect(screen.queryByText("Size 8")).not.toBeInTheDocument();
+        expect(screen.queryByText("8 bytes")).not.toBeInTheDocument();
         expect(screen.getByText("com.example.AHash is not defined in files/B.avsc.")).toBeInTheDocument();
+    });
+
+    it("reuses a cached schema file when navigating between types defined in it", async () => {
+        const go = open("/com.example.A");
+        await requests[0].reply(found(schema("A", "fieldOfA")));
+
+        await go("/com.example.AHash?source=com.example.A");
+
+        expect(requests).toHaveLength(1);
+        expect(screen.getByText("8 bytes")).toBeInTheDocument();
+        expect(screen.getByRole("navigation", { name: "Schema location" })).toHaveTextContent("Defined in A");
     });
 
     it("says when the source file is not in the index", () => {
@@ -163,6 +177,79 @@ describe("Item", () => {
 
         expect(screen.getByText("Schema not found")).toBeInTheDocument();
         expect(requests).toEqual([]);
+    });
+});
+
+describe("scroll position", () => {
+    afterEach(() => {
+        vi.restoreAllMocks();
+        Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+    });
+
+    it("goes to the top when a cached type is opened", async () => {
+        const go = open("/com.example.A");
+        await requests[0].reply(found(schema("A", "fieldOfA")));
+        await go("/com.example.B");
+        await requests[1].reply(found(schema("B", "fieldOfB")));
+        const scrollTo = vi.spyOn(window, "scrollTo");
+
+        await go("/com.example.A");
+
+        expect(requests).toHaveLength(2);
+        expect(scrollTo).toHaveBeenCalledExactlyOnceWith(0, 0);
+    });
+
+    it("goes to the top when another type of the same file replaces the page", async () => {
+        await load("/com.example.A");
+        const scrollTo = vi.spyOn(window, "scrollTo");
+
+        await act(async () => {
+            await router("/com.example.Hash?source=com.example.A", { replace: true });
+        });
+
+        expect(scrollTo).toHaveBeenCalledExactlyOnceWith(0, 0);
+    });
+
+    it("is left to the browser on first load and on Back and Forward", async () => {
+        const scrollTo = vi.spyOn(window, "scrollTo");
+        const go = await load("/com.example.A");
+        expect(scrollTo).not.toHaveBeenCalled();
+        await go("/com.example.Hash?source=com.example.A");
+        scrollTo.mockClear();
+
+        await act(async () => {
+            await router(-1);
+        });
+        await act(async () => {
+            await router(1);
+        });
+
+        expect(url).toBe("/com.example.Hash?source=com.example.A");
+        expect(scrollTo).not.toHaveBeenCalled();
+    });
+
+    it("stays where it is when only the view or the field changes", async () => {
+        const go = await load("/com.example.A");
+        const scrollTo = vi.spyOn(window, "scrollTo");
+
+        choose("JSON");
+        choose("Docs");
+        await go("/com.example.A?field=hash");
+
+        expect(scrollTo).not.toHaveBeenCalled();
+    });
+
+    it("still ends on the field that a link to a cached page names", async () => {
+        const scrolls: string[] = [];
+        vi.spyOn(window, "scrollTo").mockImplementation(() => scrolls.push("top"));
+        Element.prototype.scrollIntoView = () => scrolls.push("field");
+        await load("/com.example.Hash?source=com.example.A");
+        const references = { "com.example.Hash": { "com.example.Child": { digest: "com.example.A" } } };
+        await referenceRequests[0].reply(found({ references }));
+
+        fireEvent.click(screen.getByRole("link", { name: "Child.digest" }));
+
+        await waitFor(() => expect(scrolls).toEqual(["top", "field"]));
     });
 });
 
@@ -225,6 +312,28 @@ describe("Record table", () => {
         expect(screen.getByText("uuid")).toHaveStyle({ backgroundColor: "#767676" });
     });
 
+    // A tap focuses the tag and then clicks it: the click must not close what the focus opened.
+    it("keeps a logical type tooltip open on tap for touch devices", async () => {
+        open("/com.example.A");
+        await requests[0].reply(found({ ...record, fields: [{ name: "id", type: { type: "string", logicalType: "uuid" } }] }));
+
+        const tag = screen.getByText("uuid").closest(".ant-tag")!;
+        expect(tag).toHaveClass("type-tag-interactive");
+        vi.useFakeTimers();
+        await act(async () => (tag as HTMLElement).focus());
+        await act(async () => {
+            fireEvent.click(tag);
+        });
+        await act(async () => {
+            vi.advanceTimersByTime(1000);
+        });
+        vi.useRealTimers();
+
+        // What antd marks the tag with while its tooltip is open; a closed tooltip stays in the document.
+        expect(tag).toHaveClass("ant-tooltip-open");
+        expect(screen.getByRole("tooltip")).toHaveTextContent("Logical type on STRING: unicode character sequence");
+    });
+
     it("opens links in documentation in a new tab", async () => {
         open("/com.example.A");
         await requests[0].reply(found(record));
@@ -273,7 +382,7 @@ describe("Record table layout", () => {
         expect(headers()).toEqual(["Name", "Data type", "Default", "Documentation"]);
         // Documentation has no width of its own: it takes the rest.
         expect(columnWidths()).toEqual([
-            "var(--record-name-width, 20%)", "var(--record-type-width, 19%)", "var(--record-default-width, 24%)",
+            "var(--record-name-width, 20%)", "var(--record-type-width, 23%)", "var(--record-default-width, 18%)",
         ]);
     });
 
@@ -302,7 +411,7 @@ describe("Record table layout", () => {
         await show([child([{ name: "inner", type: "int" }]), colour]);
 
         expect(headers()).toEqual(["Name", "Data type", "Documentation"]);
-        expect(columnWidths()).toEqual(["var(--record-name-width, 20%)", "var(--record-type-width, 19%)"]);
+        expect(columnWidths()).toEqual(["var(--record-name-width, 20%)", "var(--record-type-width, 23%)"]);
 
         expand("colour");
 
@@ -457,6 +566,8 @@ describe("JSON view", () => {
         await load("/com.example.Child?source=com.example.A&view=json");
 
         expect(shownJson()).toBe(pretty(childSchema));
+        expect(screen.getByText(/Standalone schema extracted from/)).toHaveTextContent("Standalone schema extracted from A.");
+        expect(document.querySelector(".json-key")).not.toBeNull();
 
         choose("Docs");
         expect(url).toBe("/com.example.Child?source=com.example.A");
@@ -504,15 +615,17 @@ describe("Copy schema", () => {
 
         await act(async () => click("Copy schema"));
 
-        expect(screen.getByRole("button", { name: "Copied" })).toBeInTheDocument();
-        expect(screen.getByRole("status")).toHaveTextContent("Schema copied to the clipboard");
+        const copiedButton = screen.getByRole("button", { name: "Copied" });
+        const status = copiedButton.parentElement!.querySelector("[role=\"status\"]")!;
+        expect(copiedButton).toBeInTheDocument();
+        expect(status).toHaveTextContent("Schema copied to the clipboard");
 
         act(() => {
             vi.advanceTimersByTime(2000);
         });
 
         expect(screen.getByRole("button", { name: "Copy schema" })).toBeInTheDocument();
-        expect(screen.getByRole("status")).toBeEmptyDOMElement();
+        expect(status).toBeEmptyDOMElement();
     });
 
     it.each([
@@ -607,8 +720,8 @@ describe("visits", () => {
         expect(readRecents()).toEqual([{ fullName: "com.example.Hash", source: "com.example.A", kind: "fixed" }]);
 
         await go("/com.example.A");
-        await requests[1].reply(found(pageSchema));
 
+        expect(requests).toHaveLength(1);
         expect(visited()).toEqual(["com.example.A", "com.example.Hash"]);
     });
 
@@ -633,6 +746,117 @@ describe("visits", () => {
         choose("Docs");
 
         expect(visited()).toEqual(["com.example.B", "com.example.A"]);
+    });
+});
+
+describe("Record toolbar and aliases", () => {
+    const complexSchema = {
+        type: "record",
+        name: "A",
+        namespace: "com.example",
+        aliases: ["com.example.OldA"],
+        fields: [
+            { name: "alpha", aliases: ["first"], type: "string", doc: "First field." },
+            {
+                name: "nested",
+                type: {
+                    type: "record",
+                    name: "Nested",
+                    fields: [{ name: "deepTarget", type: "int" }],
+                },
+            },
+            {
+                name: "tags",
+                type: {
+                    type: "array",
+                    items: { type: "enum", name: "Tag", doc: "Tag values.", symbols: ["ONE", "TWO"] },
+                },
+            },
+        ],
+    };
+
+    it("shows type and field aliases and unwraps inline enum documentation", async () => {
+        const go = open("/com.example.A");
+        await requests[0].reply(found(complexSchema));
+        expect(go).toBeDefined();
+
+        expect(screen.getByText("com.example.OldA")).toBeInTheDocument();
+        expect(screen.getByText("aka first")).toBeInTheDocument();
+
+        fireEvent.click(
+            document.querySelector("[data-row-key^=\"tags-\"] button.ant-table-row-expand-icon")!,
+        );
+        expect(screen.getByText("Tag values.")).toBeInTheDocument();
+        expect(screen.getByText("ONE")).toBeInTheDocument();
+    });
+
+    it("supports Expand all / Collapse all, at every depth", async () => {
+        open("/com.example.A");
+        await requests[0].reply(found(complexSchema));
+
+        fireEvent.click(screen.getByRole("button", { name: "Expand all" }));
+        expect(screen.getByText("deepTarget")).toBeInTheDocument();
+        expect(screen.getByText("ONE")).toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole("button", { name: "Collapse all" }));
+        expect(screen.queryByText("deepTarget")).not.toBeInTheDocument();
+    });
+
+    const show = async (fields: unknown[], query = "") => {
+        open(`/com.example.A${query}`);
+        await requests[0].reply(found({ ...complexSchema, fields }));
+    };
+    const ints = (length: number) => Array.from({ length }, (_, i) => ({ name: `f${i}`, type: "int" }));
+    const toolbar = () => document.querySelector(".record-toolbar");
+
+    it("has a toolbar with the count and the button when there is something to expand", async () => {
+        await show(complexSchema.fields);
+
+        expect(toolbar()).toHaveTextContent(/^3 fieldsExpand all$/);
+    });
+
+    it("has a toolbar with the count alone for six or more fields with nothing to expand", async () => {
+        await show(ints(6));
+
+        expect(toolbar()).toHaveTextContent(/^6 fields$/);
+    });
+
+    it("has no toolbar for a few fields with nothing to expand", async () => {
+        await show(ints(5));
+
+        expect(toolbar()).toBeNull();
+    });
+
+    it("opens the rows above a linked field, until they are collapsed", async () => {
+        await show(complexSchema.fields, "?field=nested.deepTarget");
+
+        expect(screen.getByText("deepTarget").closest("tr")).toHaveClass("is-highlighted-row");
+
+        fireEvent.click(document.querySelector("[data-row-key^=\"nested-\"] button.ant-table-row-expand-icon")!);
+
+        expect(screen.queryByText("deepTarget")).not.toBeInTheDocument();
+    });
+});
+
+describe("Copy FQN", () => {
+    const writeText = vi.fn<(text: string) => Promise<void>>();
+
+    beforeEach(() => {
+        writeText.mockReset().mockResolvedValue();
+        Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    });
+
+    afterEach(() => {
+        Reflect.deleteProperty(navigator, "clipboard");
+    });
+
+    it("copies the fully qualified name", async () => {
+        await load("/com.example.A");
+
+        await act(async () => click("Copy fully qualified name"));
+
+        expect(writeText).toHaveBeenCalledWith("com.example.A");
+        expect(screen.getByRole("button", { name: "Copied fully qualified name" })).toBeInTheDocument();
     });
 });
 

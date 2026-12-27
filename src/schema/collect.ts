@@ -84,3 +84,34 @@ export function findUndefinedNames(schema: unknown): string[] {
     walkSchema(schema, definition => defined.add(definition.fullName), fullName => used.add(fullName));
     return Array.from(used).filter(fullName => !defined.has(fullName));
 }
+
+/**
+ * The full names a field's type uses: written out or by name, through any mix of arrays, maps and unions.
+ * The fields of an inline record are not gone into: what they use is used by that record.
+ */
+export function fieldTypeNames(type: unknown, namespace: string): Set<string> {
+    const names = new Set<string>();
+    const walk = (node: unknown): void => {
+        if (typeof node === "string") {
+            if (!isPrimitiveName(node) && !complexKinds.has(node)) {
+                names.add(resolveReference(node, namespace));
+            }
+            return;
+        }
+        if (Array.isArray(node)) {
+            node.forEach(walk);
+            return;
+        }
+        if (!isObject(node)) {
+            return;
+        }
+        const inline = toNamedDefinition(node, namespace);
+        if (inline) {
+            names.add(inline.fullName);
+        } else {
+            walk(node.type === "array" ? node.items : node.type === "map" ? node.values : node.type);
+        }
+    };
+    walk(type);
+    return names;
+}

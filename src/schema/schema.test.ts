@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { collectNamedTypes, findUndefinedNames, toNamedDefinition } from "./collect";
+import { collectNamedTypes, fieldTypeNames, findUndefinedNames, toNamedDefinition } from "./collect";
 import { describeType, SchemaContext, TypeDescription } from "./describe";
 import { resolveName, resolveReference } from "./names";
 import { buildEnumRows, buildFieldRows, FieldRow } from "./rows";
 import { buildIndex, createSchemaIndex, groupByNamespace, readSchemaIndex, schemaUrl } from "./schemaIndex";
+import { buildSidebarData, commonNamespacePrefix, filterSidebarGroups, shouldStartExpanded } from "./sidebarGroups";
 import { checkLabel, checkRepoUrl } from "./siteInfo";
 
 const record = (name: string, fields: unknown[], extra: object = {}) => ({ type: "record", name, fields, ...extra });
@@ -130,6 +131,23 @@ describe("findUndefinedNames", () => {
     });
 });
 
+describe("fieldTypeNames", () => {
+    const names = (type: unknown) => Array.from(fieldTypeNames(type, "com.example"));
+
+    it("finds names written as strings or inline, through arrays, maps, unions and wrappers", () => {
+        expect(names(["null", array(map(["Hash", "com.other.Hash", fixed("Inline")])), { type: "Wrapped" }]))
+            .toEqual(["com.example.Hash", "com.other.Hash", "com.example.Inline", "com.example.Wrapped"]);
+    });
+
+    it("does not go into the fields of an inline record", () => {
+        expect(names(record("Child", [field("digest", "Hash")]))).toEqual(["com.example.Child"]);
+    });
+
+    it("finds nothing in primitives and logical types", () => {
+        expect(names(["null", "string", { type: "long", logicalType: "timestamp-millis" }, array("bytes")])).toEqual([]);
+    });
+});
+
 describe("recursive records", () => {
     const names = (rows: FieldRow[] | undefined) => rows?.map(row => row.name);
 
@@ -200,17 +218,34 @@ describe("child rows", () => {
         expect(links(rows[0].children?.[1].type as TypeDescription)).toEqual(["/com.inner.Hash?source=com.example.Top"]);
     });
 
-    it("offers enum symbols for a field that names an enum directly", () => {
+    it("offers enum symbols and doc for an enum directly or wrapped in arrays, maps, or nullable unions", () => {
         const rows = rowsFor(record("Top", [
-            field("a", { type: "enum", name: "E", symbols: ["X", "Y"], default: "Y" }),
+            field("a", { type: "enum", name: "E", doc: "Primary colours.", symbols: ["X", "Y"], default: "Y" }),
             field("b", "E"),
-        ]));
+            field("c", array("E")),
+            field("d", ["null", map("E")]),
+            field("e", ["E", "string"]),
+        ], { namespace: "com.example" }));
 
         expect(rows[1].enumRows?.map(row => row.option)).toEqual([
             { title: "X", default: false },
             { title: "Y", default: true },
         ]);
         expect(rows[0].enumRows).toEqual(rows[1].enumRows);
+        expect(rows[0].enumDoc).toBe("Primary colours.");
+        expect(rows[2].enumRows).toEqual(rows[1].enumRows);
+        expect(rows[3].enumRows).toEqual(rows[1].enumRows);
+        expect(rows[4].enumRows).toBeUndefined();
+    });
+
+    it("collects field aliases", () => {
+        const rows = rowsFor(record("Top", [
+            field("a", "int", { aliases: ["old_a", "legacyA"] }),
+            field("b", "int"),
+        ]));
+
+        expect(rows[0].aliases).toEqual(["old_a", "legacyA"]);
+        expect(rows[1].aliases).toBeUndefined();
     });
 
     it("returns no enum rows without symbols", () => {
@@ -384,13 +419,14 @@ describe("readSchemaIndex", () => {
     });
 
     it("gives the site information", () => {
-        const site = { title: "Sky Survey", repoUrl: "https://example.com/sky", release: "1.4.2" };
+        const site = { title: "Sky Survey", repoUrl: "https://example.com/sky", release: "1.4.2", sidebar: false };
 
         expect(readSchemaIndex({ ...site, schemas: [] })?.site).toEqual(site);
+        expect(readSchemaIndex({ sidebar: true, schemas: [] })?.site).toEqual({ sidebar: true });
     });
 
     it.each([
-        ["values that are not strings", { title: 4, repoUrl: ["https://example.com"], release: null }],
+        ["values that are not strings", { title: 4, repoUrl: ["https://example.com"], release: null, sidebar: "no" }],
         ["empty values", { title: "  ", repoUrl: "", release: "\n" }],
         ["values that are too long", { title: "a".repeat(81), release: "1".repeat(41) }],
         ["values with line breaks", { title: "Sky\nSurvey", release: "1\u00002" }],
@@ -414,6 +450,40 @@ describe("readSchemaIndex", () => {
         ["a type that is not a named kind", { schemas: [{ ...entry, type: "array" }] }],
     ])("rejects %s", (_case, value) => {
         expect(readSchemaIndex(value)).toBeUndefined();
+    });
+});
+
+describe("sidebarGroups", () => {
+    it("computes the longest common dot-separated namespace prefix while keeping a segment", () => {
+        expect(commonNamespacePrefix(["com.example.movies.titles", "com.example.movies.ratings"])).toBe("com.example.movies");
+        expect(commonNamespacePrefix(["com.example.a", "com.example.a.b"])).toBe("com.example");
+        expect(commonNamespacePrefix(["com.example.a", "org.other.b"])).toBe("");
+        expect(commonNamespacePrefix(["com.example.only"])).toBe("");
+        expect(commonNamespacePrefix(["", "com.example.a", "com.example.b"])).toBe("com.example");
+    });
+
+    it("auto-expands small catalogs and collapses large ones", () => {
+        expect(shouldStartExpanded(25, 8)).toBe(true);
+        expect(shouldStartExpanded(26, 2)).toBe(false);
+        expect(shouldStartExpanded(10, 9)).toBe(false);
+    });
+
+    it("builds display labels with common prefix stripped and filters by query", () => {
+        const index = createSchemaIndex([
+            { fullName: "com.example.movies.Title", namespace: "com.example.movies", name: "Title", type: "record", path: "Title.avsc" },
+            { fullName: "com.example.movies.Genre", namespace: "com.example.movies", name: "Genre", type: "enum", path: "Genre.avsc" },
+            { fullName: "com.example.common.Sha256", namespace: "com.example.common", name: "Sha256", type: "fixed", path: "Sha256.avsc" },
+            { fullName: "Bare", namespace: "", name: "Bare", type: "record", path: "Bare.avsc" },
+        ]);
+
+        const data = buildSidebarData(index);
+        expect(data.commonPrefix).toBe("com.example");
+        expect(data.defaultOpenAll).toBe(true);
+        expect(data.allGroups.map(g => g.displayLabel)).toEqual(["movies", "common", "(no namespace)"]);
+
+        expect(filterSidebarGroups(data.allGroups, "")).toMatchObject({ matchCount: 4 });
+        expect(filterSidebarGroups(data.allGroups, " SHA ")).toMatchObject({ matchCount: 1 });
+        expect(filterSidebarGroups(data.allGroups, "nothing")).toEqual({ groups: [], matchCount: 0 });
     });
 });
 
