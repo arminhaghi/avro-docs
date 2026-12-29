@@ -70,7 +70,7 @@ const Collapsible = ({ lines, className, children }: PropsType): JSX.Element => 
                 <button
                     ref={buttonRef}
                     type="button"
-                    className="collapsible-toggle"
+                    className="chip-button collapsible-toggle"
                     aria-expanded={expanded}
                     aria-controls={id}
                     onClick={toggle}

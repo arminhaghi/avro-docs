@@ -106,7 +106,10 @@ Avro Docs displays schemas; it does not validate them. It reports only what stop
 - A file that uses a type name it never defines is still listed, and that name is shown as plain text.
 - If two files define the same full name, the first one by file path is used.
 
-The "Referenced by" list on a type's page matches full names across files: it lists each record and field once, however many files hold a copy of that record. A record's references to itself are left out.
+Above a type's documentation are two rows of links:
+
+- **Referenced by** matches full names across files. It has one entry per record that uses the type, with each field that does so, and lists each record and field once, however many files hold a copy of that record. A record's references to itself are left out. More than 8 fields are behind a button, grouped by namespace; with more than 20 records the open list can be filtered by record or field name.
+- **Depends on**, on a record's page, lists the records, enums and fixed types that the record uses: those of its own fields, through arrays, maps and unions, and behind a button those reached only through them. With more than 8 of the former, the whole list is behind a button. It comes from the schema file the page shows, so a name that the file never defines is left out.
 
 A schema folder with no `.avsc` files in it also gives a warning, and a site with an empty list. Use `--strict` to make a build fail on warnings, for example in CI.
 

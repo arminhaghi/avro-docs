@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation, useNavigate, type NavigateFunction } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import styles from "./App.css?raw";
@@ -59,6 +59,9 @@ afterEach(() => {
     window.fetch = realFetch;
     console.error = realConsoleError;
 });
+
+/** The record's table, apart from the rows above it that link to the same types. */
+const fieldTable = () => within(document.querySelector<HTMLElement>(".record-table")!);
 
 const open = (path: string) => {
     const Page = () => {
@@ -434,7 +437,7 @@ describe("Record table layout", () => {
         const field = cell(`${name}-0`, 0).querySelector(".field-name")!;
         expect(field.textContent).toBe(name);
         expect(field.querySelectorAll("wbr")).toHaveLength(3);
-        const link = screen.getByRole("link", { name: "SurvivingPrint" });
+        const link = fieldTable().getByRole("link", { name: "SurvivingPrint" });
         expect(link.textContent).toBe("SurvivingPrint");
         expect(link.querySelectorAll("wbr")).toHaveLength(1);
     });
@@ -492,7 +495,7 @@ describe("Record table layout", () => {
         await show([{ name: "hash", type: hash }]);
         vi.useFakeTimers();
 
-        fireEvent.mouseEnter(screen.getByRole("link", { name: "Hash" }).closest(".ant-tag")!);
+        fireEvent.mouseEnter(fieldTable().getByRole("link", { name: "Hash" }).closest(".ant-tag")!);
         await act(async () => {
             vi.advanceTimersByTime(1000);
         });
@@ -571,7 +574,7 @@ describe("JSON view", () => {
 
         choose("Docs");
         expect(url).toBe("/com.example.Child?source=com.example.A");
-        expect(screen.getByRole("link", { name: "Hash" })).toHaveAttribute("href", "/com.example.Hash?source=com.example.A");
+        expect(fieldTable().getByRole("link", { name: "Hash" })).toHaveAttribute("href", "/com.example.Hash?source=com.example.A");
     });
 
     it.each([

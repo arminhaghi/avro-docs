@@ -138,7 +138,7 @@ const SchemaPage = ({ item, source }: PageProps): JSX.Element => {
         }
     };
     const saved = { fullName: item, source, kind: definition.kind };
-    return <TypePage definition={definition} page={saved} json={json}>{body()}</TypePage>;
+    return <TypePage definition={definition} page={saved} json={json} context={context}>{body()}</TypePage>;
 };
 
 const Item = (): JSX.Element => {
