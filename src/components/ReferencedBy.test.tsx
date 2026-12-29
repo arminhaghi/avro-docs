@@ -124,6 +124,8 @@ const toggle = () => screen.getByRole("button", { name: /Referenced by/ });
 const filter = () => screen.getByRole("searchbox", { name: "Filter references by record or field name" });
 const search = (value: string) => fireEvent.change(filter(), { target: { value } });
 const matches = () => within(section()!).getByRole("status");
+/** The part of the open panel that scrolls. */
+const list = () => document.querySelector<HTMLElement>(".type-references-scroll")!;
 
 describe("Referenced by", () => {
     it("shows up to 8 fields at once, on a top-level type, each linking to where it is defined", async () => {
@@ -162,7 +164,10 @@ describe("Referenced by", () => {
     it("keeps more than 8 behind a button that says how many, and renders none of them", async () => {
         await show(many(9, 1));
 
-        expect(toggle()).toHaveAccessibleName("Referenced by 9 fields in 1 record");
+        expect(section()).toHaveTextContent("Referenced by:");
+        expect(toggle()).toHaveTextContent("1 record \u00b7 9 fields");
+        // The label of the row is part of the name: the counts alone do not say what they count.
+        expect(toggle()).toHaveAccessibleName("Referenced by: 1 record \u00b7 9 fields");
         expect(toggle()).toHaveAttribute("aria-expanded", "false");
         expect(chips()).toEqual([]);
         expect(section()!.querySelector("ul")).toBeNull();
@@ -172,6 +177,7 @@ describe("Referenced by", () => {
         expect(toggle()).toHaveAttribute("aria-expanded", "true");
         expect(document.getElementById(toggle().getAttribute("aria-controls")!)).not.toBeNull();
         expect(chips()).toHaveLength(9);
+        expect(toggle()).toHaveAccessibleName("Referenced by: 1 record \u00b7 9 fields");
 
         fireEvent.click(toggle());
 
@@ -239,7 +245,7 @@ describe("Referenced by", () => {
 
     it("renders 100 records at first, and 100 more each time, keeping the fields of one together", async () => {
         await show(many(460, 230));
-        expect(toggle()).toHaveAccessibleName("Referenced by 460 fields in 230 records");
+        expect(toggle()).toHaveAccessibleName("Referenced by: 230 records \u00b7 460 fields");
 
         fireEvent.click(toggle());
         expect(entries()).toHaveLength(100);
@@ -252,6 +258,43 @@ describe("Referenced by", () => {
         expect(entries()).toHaveLength(230);
         expect(chips()).toHaveLength(460);
         expect(screen.queryByRole("button", { name: /Show \d+ more/ })).not.toBeInTheDocument();
+    });
+
+    it("moves the focus to the first record that is new when more is shown", async () => {
+        await show(many(230, 230));
+        fireEvent.click(toggle());
+
+        fireEvent.click(screen.getByRole("button", { name: "Show 100 more" }));
+        expect(entries()[100].firstElementChild).toHaveFocus();
+
+        fireEvent.click(screen.getByRole("button", { name: "Show 30 more" }));
+        expect(entries()[200].firstElementChild).toHaveFocus();
+    });
+
+    it("keeps the filter above the part that scrolls, and the button for more at its end", async () => {
+        await show(many(230, 230));
+        fireEvent.click(toggle());
+
+        expect(list()).not.toContainElement(filter());
+        expect(list()).not.toContainElement(matches());
+        expect(list().lastElementChild).toBe(screen.getByRole("button", { name: "Show 100 more" }));
+        expect(document.getElementById(toggle().getAttribute("aria-controls")!)).toContainElement(list());
+    });
+
+    it("takes the list back to its top when the filter changes, but not when more is shown", async () => {
+        await show(many(230, 230));
+        fireEvent.click(toggle());
+
+        list().scrollTop = 120;
+        fireEvent.click(screen.getByRole("button", { name: "Show 100 more" }));
+        expect(list().scrollTop).toBe(120);
+
+        search("Record1");
+        expect(list().scrollTop).toBe(0);
+
+        list().scrollTop = 80;
+        search("");
+        expect(list().scrollTop).toBe(0);
     });
 
     it("has a box to filter by only when open with more than 20 records", async () => {

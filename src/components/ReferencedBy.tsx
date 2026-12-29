@@ -1,12 +1,12 @@
-import { DownOutlined, RightOutlined } from "@ant-design/icons";
 import { Input } from "antd";
-import { useId, useMemo, useState, type JSX } from "react";
+import { useId, useLayoutEffect, useMemo, useRef, useState, type JSX } from "react";
 import { Link } from "react-router";
 import { useReferences } from "../context/data";
 import { resolveName } from "../schema/names";
 import type { FieldReference } from "../schema/references";
 import { compare, NO_NAMESPACE_LABEL } from "../schema/schemaIndex";
 import BreakableName from "./BreakableName";
+import ReferencePanel, { PanelToggle } from "./ReferencePanel";
 
 /** Up to this many fields are simply shown. More are behind a button, so that they do not bury the page. */
 const ALWAYS_SHOWN = 8;
@@ -108,9 +108,18 @@ const Entries = ({ records }: { records: ReferencingRecord[] }): JSX.Element => 
     </ul>
 );
 
+interface CollapsedProps {
+    records: ReferencingRecord[];
+    fieldCount: number;
+    /** The row's label. */
+    labelId: string;
+}
+
 /** A long list of references: closed until asked for, then grouped by namespace and rendered in steps. */
-const CollapsedReferences = ({ records, fieldCount }: { records: ReferencingRecord[]; fieldCount: number }): JSX.Element => {
+const CollapsedReferences = ({ records, fieldCount, labelId }: CollapsedProps): JSX.Element => {
     const id = useId();
+    const listRef = useRef<HTMLDivElement>(null);
+    const firstNewRef = useRef<number>(undefined);
     const [expanded, setExpanded] = useState(false);
     const [limit, setLimit] = useState(PAGE_SIZE);
     const [query, setQuery] = useState("");
@@ -129,40 +138,49 @@ const CollapsedReferences = ({ records, fieldCount }: { records: ReferencingReco
         }
     }
 
+    const showMore = () => {
+        firstNewRef.current = limit;
+        setLimit(limit + PAGE_SIZE);
+    };
+
+    useLayoutEffect(() => {
+        if (firstNewRef.current !== undefined) {
+            // On to the first record that is new: the button itself may be gone, and the focus with it.
+            listRef.current?.querySelectorAll<HTMLElement>(".ref-record")[firstNewRef.current]?.focus();
+            firstNewRef.current = undefined;
+        }
+    }, [limit]);
+
     const matchMessage = matches.length
         ? count(matches.length, "matching record")
         : `No record or field matches \u201c${sought}\u201d.`;
 
+    const filter = records.length > FILTERABLE_ABOVE && (
+        <div className="type-references-filter">
+            <Input
+                type="search"
+                aria-label="Filter references by record or field name"
+                placeholder="Filter by record or field"
+                value={query}
+                onChange={event => {
+                    setQuery(event.target.value);
+                    setLimit(PAGE_SIZE);
+                    // What matches is another list, to be read from its top.
+                    listRef.current!.scrollTop = 0;
+                }}
+            />
+            {/* Always there, so that what appears in it is announced. */}
+            <div className="type-references-matches" role="status">{sought ? matchMessage : ""}</div>
+        </div>
+    );
+
     return (
         <>
-            <button
-                type="button"
-                className="collapsible-toggle"
-                aria-expanded={expanded}
-                aria-controls={expanded ? id : undefined}
-                onClick={() => setExpanded(!expanded)}
-            >
-                {expanded ? <DownOutlined aria-hidden /> : <RightOutlined aria-hidden />}
-                {` Referenced by ${count(fieldCount, "field")} in ${count(records.length, "record")}`}
-            </button>
+            <PanelToggle labelId={labelId} panelId={id} expanded={expanded} onToggle={() => setExpanded(!expanded)}>
+                {`${count(records.length, "record")} \u00b7 ${count(fieldCount, "field")}`}
+            </PanelToggle>
             {expanded && (
-                <div id={id} className="type-references-groups">
-                    {records.length > FILTERABLE_ABOVE && (
-                        <div className="type-references-filter">
-                            <Input
-                                type="search"
-                                aria-label="Filter references by record or field name"
-                                placeholder="Filter by record or field"
-                                value={query}
-                                onChange={event => {
-                                    setQuery(event.target.value);
-                                    setLimit(PAGE_SIZE);
-                                }}
-                            />
-                            {/* Always there, so that what appears in it is announced. */}
-                            <div className="type-references-matches" role="status">{sought ? matchMessage : ""}</div>
-                        </div>
-                    )}
+                <ReferencePanel id={id} header={filter} listRef={listRef}>
                     {Array.from(groups, ([label, group]) => (
                         <div key={label}>
                             <div className="type-references-namespace">{label}</div>
@@ -170,11 +188,11 @@ const CollapsedReferences = ({ records, fieldCount }: { records: ReferencingReco
                         </div>
                     ))}
                     {remaining > 0 && (
-                        <button type="button" className="collapsible-toggle" onClick={() => setLimit(limit + PAGE_SIZE)}>
+                        <button type="button" className="chip-button" onClick={showMore}>
                             Show {Math.min(remaining, PAGE_SIZE)} more
                         </button>
                     )}
-                </div>
+                </ReferencePanel>
             )}
         </>
     );
@@ -182,6 +200,7 @@ const CollapsedReferences = ({ records, fieldCount }: { records: ReferencingReco
 
 /** The record fields, in any schema file, whose type uses this one. */
 const ReferencedBy = ({ fullName }: { fullName: string }): JSX.Element | null => {
+    const labelId = useId();
     const loaded = useReferences();
     const references = loaded === "failed" ? undefined : loaded?.get(fullName);
     const records = useMemo(() => groupByRecord(references ?? []), [references]);
@@ -194,13 +213,11 @@ const ReferencedBy = ({ fullName }: { fullName: string }): JSX.Element | null =>
     }
     return (
         <nav className="type-references" aria-label="Referenced by">
+            <span id={labelId} className="type-references-label">Referenced by:</span>
             {references.length > ALWAYS_SHOWN ? (
-                <CollapsedReferences records={records} fieldCount={references.length} />
+                <CollapsedReferences records={records} fieldCount={references.length} labelId={labelId} />
             ) : (
-                <>
-                    <span className="type-references-label">Referenced by:</span>
-                    <Entries records={records} />
-                </>
+                <Entries records={records} />
             )}
         </nav>
     );

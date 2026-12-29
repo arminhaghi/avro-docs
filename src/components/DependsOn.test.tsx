@@ -96,7 +96,7 @@ describe("Depends on", () => {
         const table = within(document.querySelector<HTMLElement>(".record-table")!);
         expect(table.getByRole("link", { name: "Genre" })).toHaveAttribute("href", link.getAttribute("href"));
 
-        expect(toggle()).toHaveAccessibleName("+ 2 indirect");
+        expect(toggle()).toHaveAccessibleName("Depends on: + 2 indirect");
         expect(toggle()).toHaveAttribute("aria-expanded", "false");
 
         fireEvent.click(toggle());
@@ -112,20 +112,22 @@ describe("Depends on", () => {
         expect(names()).toEqual(["Person"]);
         expect(within(section()!).getByRole("link", { name: "Person" }))
             .toHaveAttribute("href", "/com.example.Person?source=com.example.Film");
-        expect(toggle()).toHaveAccessibleName("+ 1 indirect");
+        expect(toggle()).toHaveAccessibleName("Depends on: + 1 indirect");
     });
 
     it("shows up to 8 direct types at once", async () => {
         await open("/com.example.Eight");
 
         expect(names()).toHaveLength(8);
-        expect(toggle()).toHaveAccessibleName("+ 1 indirect");
+        expect(toggle()).toHaveAccessibleName("Depends on: + 1 indirect");
     });
 
     it("keeps more than 8 behind a button, and then lists the direct ones and the indirect ones", async () => {
         await open("/com.example.Nine");
 
-        expect(toggle()).toHaveAccessibleName("Depends on 10 types");
+        expect(section()).toHaveTextContent("Depends on:");
+        expect(toggle()).toHaveTextContent("10 types");
+        expect(toggle()).toHaveAccessibleName("Depends on: 10 types");
         expect(names()).toEqual([]);
 
         fireEvent.click(toggle());

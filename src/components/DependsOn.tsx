@@ -1,10 +1,10 @@
-import { DownOutlined, RightOutlined } from "@ant-design/icons";
 import { useId, useMemo, useState, type JSX } from "react";
 import { Link } from "react-router";
 import { findDependencies } from "../schema/dependencies";
 import { linkTo, type SchemaContext } from "../schema/describe";
 import type { NamedDefinition } from "../schema/types";
 import BreakableName from "./BreakableName";
+import ReferencePanel, { PanelToggle } from "./ReferencePanel";
 
 /** Up to this many direct types are simply shown. More are behind a button, as references are. */
 const ALWAYS_SHOWN = 8;
@@ -30,6 +30,7 @@ interface PropsType {
 /** The named types that a record uses, itself or through other types. */
 const DependsOn = ({ definition, context }: PropsType): JSX.Element | null => {
     const id = useId();
+    const labelId = useId();
     const [expanded, setExpanded] = useState(false);
     const { direct, indirect } = useMemo(() => findDependencies(definition, context.definitions), [definition, context]);
 
@@ -38,32 +39,25 @@ const DependsOn = ({ definition, context }: PropsType): JSX.Element | null => {
         return null;
     }
     const collapsed = direct.length > ALWAYS_SHOWN;
-    const toggle = (label: string) => (
-        <button
-            type="button"
-            className="collapsible-toggle"
-            aria-expanded={expanded}
-            aria-controls={expanded ? id : undefined}
-            onClick={() => setExpanded(!expanded)}
-        >
-            {expanded ? <DownOutlined aria-hidden /> : <RightOutlined aria-hidden />}
-            {` ${label}`}
-        </button>
+    const toggle = (text: string) => (
+        <PanelToggle labelId={labelId} panelId={id} expanded={expanded} onToggle={() => setExpanded(!expanded)}>
+            {text}
+        </PanelToggle>
     );
 
     return (
         <nav className="type-references" aria-label="Depends on">
+            <span id={labelId} className="type-references-label">Depends on:</span>
             {collapsed ? (
-                toggle(`Depends on ${direct.length + indirect.length} types`)
+                toggle(`${direct.length + indirect.length} types`)
             ) : (
                 <>
-                    <span className="type-references-label">Depends on:</span>
                     <Types types={direct} context={context} />
                     {indirect.length > 0 && toggle(`+ ${indirect.length} indirect`)}
                 </>
             )}
             {expanded && (
-                <div id={id} className="type-references-groups">
+                <ReferencePanel id={id}>
                     {collapsed && <Types types={direct} context={context} />}
                     {indirect.length > 0 && (
                         <div>
@@ -71,7 +65,7 @@ const DependsOn = ({ definition, context }: PropsType): JSX.Element | null => {
                             <Types types={indirect} context={context} />
                         </div>
                     )}
-                </div>
+                </ReferencePanel>
             )}
         </nav>
     );
