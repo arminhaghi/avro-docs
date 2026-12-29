@@ -9,6 +9,7 @@ Avro Docs turns a folder of [Apache Avro](https://avro.apache.org/) schema files
 - Write `doc` attributes in [Markdown](https://commonmark.org/help/); they are rendered as formatted text.
 - View any type as JSON and copy it. A nested type is copied as a self-contained schema.
 - Mark favorites, put them in your own order, and see recently viewed types on the home page. Both are kept in your browser.
+- Sum up the whole catalog at the foot of the home page: schemas by kind, and a breakdown by namespace group.
 
 The result is a static site with no backend, so it can be hosted anywhere.
 

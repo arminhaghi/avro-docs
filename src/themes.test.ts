@@ -40,3 +40,16 @@ describe("the light home page", () => {
         }
     });
 });
+
+describe.each(["light", "dark"] as const)("the %s summary of the catalog", mode => {
+    it.each([
+        ["--header-text", ["--navy"]],
+        ["--home-heading", ["--home-breakdown-bg", "--home-bar-bg"]],
+        ["--home-muted", ["--home-breakdown-bg", "--home-bar-bg"]],
+    ])("has %s readable on what is behind it", (text, backgrounds) => {
+        const colour = (variable: string) => resolveColour(`var(${variable})`, mode);
+        for (const background of backgrounds) {
+            expect(contrast(colour(text), colour(background)), background).toBeGreaterThanOrEqual(4.5);
+        }
+    });
+});

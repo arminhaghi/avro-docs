@@ -2,20 +2,19 @@ import { Layout } from "antd";
 import type { JSX } from "react";
 import logoMarkLight from "./assets/logo-mark-light.svg";
 import logoMarkDark from "./assets/logo-mark.svg";
+import CatalogSummary from "./components/CatalogSummary";
 import { Favorites, RecentlyViewed } from "./components/HomeSections";
 import SchemaSearch from "./components/SchemaSearch";
 import SiteDetails, { hasSiteDetails } from "./components/SiteDetails";
 import ThemeToggle from "./components/ThemeToggle";
 import { useSchemaIndex, useSiteInfo } from "./context/data";
 import { useTheme } from "./context/theme";
-import { groupByNamespace } from "./schema/schemaIndex";
 import { DEFAULT_TITLE } from "./schema/siteInfo";
 
 const Home = (): JSX.Element => {
     const { Content } = Layout;
     const index = useSchemaIndex();
     const site = useSiteInfo();
-    const namespaceCount = groupByNamespace(index).length;
     const { mode } = useTheme();
 
     return (
@@ -40,9 +39,6 @@ const Home = (): JSX.Element => {
                             size="large"
                             autoFocus
                         />
-                        <p className="home-stats">
-                            {index.size} {index.size === 1 ? "schema" : "schemas"} across {namespaceCount} {namespaceCount === 1 ? "namespace" : "namespaces"}
-                        </p>
                         <Favorites />
                         <RecentlyViewed />
                     </>
@@ -54,6 +50,8 @@ const Home = (): JSX.Element => {
                     <SiteDetails />
                 </footer>
             )}
+            {/* Last, as it stays at the foot of the window over whatever is above it. */}
+            {index.size > 0 && <CatalogSummary />}
         </Layout>
     );
 };
