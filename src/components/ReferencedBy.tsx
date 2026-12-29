@@ -1,22 +1,35 @@
 import { DownOutlined, RightOutlined } from "@ant-design/icons";
+import { Input } from "antd";
 import { useId, useMemo, useState, type JSX } from "react";
 import { Link } from "react-router";
 import { useReferences } from "../context/data";
 import { resolveName } from "../schema/names";
 import type { FieldReference } from "../schema/references";
 import { compare, NO_NAMESPACE_LABEL } from "../schema/schemaIndex";
+import BreakableName from "./BreakableName";
 
-/** Up to this many are simply shown. More are behind a button, so that they do not bury the page. */
+/** Up to this many fields are simply shown. More are behind a button, so that they do not bury the page. */
 const ALWAYS_SHOWN = 8;
 
-/** How many more are rendered at a time: a common type can be used by hundreds of records. */
+/** How many more records are rendered at a time: a common type can be used by hundreds of them. */
 const PAGE_SIZE = 100;
 
-type NamedReference = FieldReference & { namespace: string; recordName: string };
+/** A list of more records than this has a box to filter it by. */
+const FILTERABLE_ABOVE = 20;
+
+/** A record that uses the type, with the fields that do. */
+interface ReferencingRecord {
+    fullName: string;
+    namespace: string;
+    name: string;
+    /** Where the record itself is shown from. Absent when its own file will do. */
+    source?: string;
+    fields: FieldReference[];
+}
 
 const count = (n: number, noun: string): string => `${n} ${noun}${n === 1 ? "" : "s"}`;
 
-function referenceLink({ recordFullName, fieldName, source }: FieldReference): string {
+function referenceLink(recordFullName: string, source: string | undefined, fieldName?: string): string {
     const params = new URLSearchParams();
     if (source) {
         params.set("source", source);
@@ -28,40 +41,97 @@ function referenceLink({ recordFullName, fieldName, source }: FieldReference): s
     return `/${recordFullName}${qs ? `?${qs}` : ""}`;
 }
 
-const Chips = ({ references }: { references: NamedReference[] }): JSX.Element => (
+function groupByRecord(references: FieldReference[]): ReferencingRecord[] {
+    const records = new Map<string, ReferencingRecord>();
+    for (const reference of [...references].sort((a, b) => compare(a.fieldName, b.fieldName))) {
+        const fullName = reference.recordFullName;
+        const record = records.get(fullName);
+        if (!record) {
+            const { namespace, name } = resolveName(fullName, undefined, "");
+            records.set(fullName, { fullName, namespace, name, source: reference.source, fields: [reference] });
+        } else {
+            record.fields.push(reference);
+            // Fields can come from different files; the record's own comes first.
+            if (!reference.source) {
+                record.source = undefined;
+            }
+        }
+    }
+    // By namespace first: the order of full names would split a namespace around the ones inside it.
+    return Array.from(records.values())
+        .sort((a, b) => compare(a.namespace, b.namespace) || compare(a.name, b.name));
+}
+
+/** A record matches by its full name, with all its fields, or else by the names of some of them. */
+function filterRecords(records: ReferencingRecord[], query: string): ReferencingRecord[] {
+    const sought = query.toLowerCase();
+    return records.flatMap(record => {
+        if (record.fullName.toLowerCase().includes(sought)) {
+            return [record];
+        }
+        const fields = record.fields.filter(field => field.fieldName.toLowerCase().includes(sought));
+        return fields.length ? [{ ...record, fields }] : [];
+    });
+}
+
+/** One entry per record: its name, and then each of its fields that uses the type. */
+const Entries = ({ records }: { records: ReferencingRecord[] }): JSX.Element => (
     <ul className="type-references-list">
-        {references.map(ref => (
-            <li key={`${ref.recordFullName}.${ref.fieldName}`}>
-                <Link
-                    className="ref-link"
-                    to={referenceLink(ref)}
-                    title={`${ref.recordFullName}${ref.fieldName ? `.${ref.fieldName}` : ""}`}
-                >
-                    {ref.fieldName ? `${ref.recordName}.${ref.fieldName}` : ref.recordName}
-                </Link>
-            </li>
-        ))}
+        {records.map(({ fullName, name, source, fields }) => {
+            // A field without a name cannot be linked to; the link to its record stands for it.
+            const named = fields.filter(field => field.fieldName);
+            return (
+                <li key={fullName} className="ref-entry">
+                    <Link className="ref-record" to={referenceLink(fullName, source)} title={fullName}>
+                        <BreakableName name={name} />
+                    </Link>
+                    {named.length > 0 && (
+                        <ul className="ref-fields" aria-label={`Fields of ${name}`}>
+                            {named.map(field => (
+                                <li key={field.fieldName}>
+                                    <Link
+                                        className="ref-field"
+                                        to={referenceLink(fullName, field.source, field.fieldName)}
+                                        // Says which record, also to who goes from link to link.
+                                        aria-label={`${name}.${field.fieldName}`}
+                                        title={`${fullName}.${field.fieldName}`}
+                                    >
+                                        <BreakableName name={field.fieldName} />
+                                    </Link>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                </li>
+            );
+        })}
     </ul>
 );
 
 /** A long list of references: closed until asked for, then grouped by namespace and rendered in steps. */
-const CollapsedReferences = ({ references }: { references: NamedReference[] }): JSX.Element => {
+const CollapsedReferences = ({ records, fieldCount }: { records: ReferencingRecord[]; fieldCount: number }): JSX.Element => {
     const id = useId();
     const [expanded, setExpanded] = useState(false);
     const [limit, setLimit] = useState(PAGE_SIZE);
-    const recordCount = new Set(references.map(ref => ref.recordFullName)).size;
-    const remaining = references.length - limit;
+    const [query, setQuery] = useState("");
+    const sought = query.trim();
+    const matches = useMemo(() => sought ? filterRecords(records, sought) : records, [records, sought]);
+    const remaining = matches.length - limit;
 
-    const groups = new Map<string, NamedReference[]>();
-    for (const ref of expanded ? references.slice(0, limit) : []) {
-        const label = ref.namespace || NO_NAMESPACE_LABEL;
+    const groups = new Map<string, ReferencingRecord[]>();
+    for (const record of expanded ? matches.slice(0, limit) : []) {
+        const label = record.namespace || NO_NAMESPACE_LABEL;
         const group = groups.get(label);
         if (group) {
-            group.push(ref);
+            group.push(record);
         } else {
-            groups.set(label, [ref]);
+            groups.set(label, [record]);
         }
     }
+
+    const matchMessage = matches.length
+        ? count(matches.length, "matching record")
+        : `No record or field matches \u201c${sought}\u201d.`;
 
     return (
         <>
@@ -73,14 +143,30 @@ const CollapsedReferences = ({ references }: { references: NamedReference[] }): 
                 onClick={() => setExpanded(!expanded)}
             >
                 {expanded ? <DownOutlined aria-hidden /> : <RightOutlined aria-hidden />}
-                {` Referenced by ${count(references.length, "field")} in ${count(recordCount, "record")}`}
+                {` Referenced by ${count(fieldCount, "field")} in ${count(records.length, "record")}`}
             </button>
             {expanded && (
                 <div id={id} className="type-references-groups">
+                    {records.length > FILTERABLE_ABOVE && (
+                        <div className="type-references-filter">
+                            <Input
+                                type="search"
+                                aria-label="Filter references by record or field name"
+                                placeholder="Filter by record or field"
+                                value={query}
+                                onChange={event => {
+                                    setQuery(event.target.value);
+                                    setLimit(PAGE_SIZE);
+                                }}
+                            />
+                            {/* Always there, so that what appears in it is announced. */}
+                            <div className="type-references-matches" role="status">{sought ? matchMessage : ""}</div>
+                        </div>
+                    )}
                     {Array.from(groups, ([label, group]) => (
                         <div key={label}>
                             <div className="type-references-namespace">{label}</div>
-                            <Chips references={group} />
+                            <Entries records={group} />
                         </div>
                     ))}
                     {remaining > 0 && (
@@ -97,17 +183,8 @@ const CollapsedReferences = ({ references }: { references: NamedReference[] }): 
 /** The record fields, in any schema file, whose type uses this one. */
 const ReferencedBy = ({ fullName }: { fullName: string }): JSX.Element | null => {
     const loaded = useReferences();
-    const references = useMemo(
-        () => (loaded === "failed" ? undefined : loaded?.get(fullName))
-            ?.map(ref => {
-                const { namespace, name } = resolveName(ref.recordFullName, undefined, "");
-                return { ...ref, namespace, recordName: name };
-            })
-            // By namespace first: the order of full names would split a namespace around the ones inside it.
-            .sort((a, b) => compare(a.namespace, b.namespace) || compare(a.recordName, b.recordName)
-                || compare(a.fieldName, b.fieldName)),
-        [loaded, fullName],
-    );
+    const references = loaded === "failed" ? undefined : loaded?.get(fullName);
+    const records = useMemo(() => groupByRecord(references ?? []), [references]);
 
     if (loaded === "failed") {
         return <p className="type-references type-references-error">References could not be loaded.</p>;
@@ -118,11 +195,11 @@ const ReferencedBy = ({ fullName }: { fullName: string }): JSX.Element | null =>
     return (
         <nav className="type-references" aria-label="Referenced by">
             {references.length > ALWAYS_SHOWN ? (
-                <CollapsedReferences references={references} />
+                <CollapsedReferences records={records} fieldCount={references.length} />
             ) : (
                 <>
                     <span className="type-references-label">Referenced by:</span>
-                    <Chips references={references} />
+                    <Entries records={records} />
                 </>
             )}
         </nav>

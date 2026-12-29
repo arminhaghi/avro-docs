@@ -3,12 +3,14 @@ import { Segmented } from "antd";
 import { useEffect, useRef, useState, type JSX, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useSchemaIndex, useTabTitle } from "../context/data";
+import type { SchemaContext } from "../schema/describe";
 import { resolveName } from "../schema/names";
 import { NamedDefinition, stringOrEmpty } from "../schema/types";
 import { recordVisit, SavedPage } from "../storage/savedPages";
 import { copyText } from "../utils/copyText";
 import Collapsible from "./Collapsible";
 import CopySchemaButton from "./CopySchemaButton";
+import DependsOn from "./DependsOn";
 import FavoriteButton from "./FavoriteButton";
 import JsonView from "./JsonView";
 import Markdown from "./Markdown";
@@ -21,6 +23,8 @@ interface PropsType {
     page: SavedPage;
     /** The type's schema as text: what the JSON view shows and what is copied. */
     json: string;
+    /** The types of the file that the type is shown from. */
+    context: SchemaContext;
     /** The documentation view of the type. */
     children: ReactNode;
 }
@@ -65,7 +69,7 @@ function readAliases(value: unknown): string[] {
 }
 
 /** A type's page: what all kinds of type share, around the body of the chosen view. */
-const TypePage = ({ definition, page, json, children }: PropsType): JSX.Element => {
+const TypePage = ({ definition, page, json, context, children }: PropsType): JSX.Element => {
     const index = useSchemaIndex();
     // The view is part of the URL, so that it can be linked to and Back returns to the other one.
     const [searchParams, setSearchParams] = useSearchParams();
@@ -122,6 +126,7 @@ const TypePage = ({ definition, page, json, children }: PropsType): JSX.Element 
                 )}
             </div>
             <ReferencedBy fullName={definition.fullName} />
+            <DependsOn definition={definition} context={context} />
             {doc && (
                 <Collapsible lines={7} className="type-doc">
                     <Markdown text={doc} />

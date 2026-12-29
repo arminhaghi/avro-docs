@@ -965,6 +965,11 @@ a.doc-link:focus-visible,
   font-size: 13px;
 }
 
+/* The two rows, what uses a type and what it uses, sit closer to each other than to what follows. */
+.type-references:has(+ .type-references) {
+  margin-bottom: 8px;
+}
+
 .type-references-label {
   color: var(--text-secondary);
 }
@@ -1007,30 +1012,80 @@ a.doc-link:focus-visible,
   color: var(--text-muted);
 }
 
-a.ref-link {
-  display: inline-block;
-  padding: 1px 8px;
-  border: 1px solid var(--control-border);
-  border-radius: 4px;
-  background: var(--fill);
-  color: var(--accent-selected);
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, Courier, monospace;
-  font-size: 12px;
-  text-decoration: underline;
-  text-underline-offset: 2px;
+.type-references-filter {
+  width: min(320px, 100%);
+}
+
+.type-references-filter input.ant-input::placeholder {
+  color: var(--text-subtle);
+}
+
+.type-references-matches:not(:empty) {
+  margin-top: 4px;
+  color: var(--text-muted);
   overflow-wrap: anywhere;
+}
+
+/*
+ * What leads to another type, or to a record and its fields that use this one: a chip of the same look.
+ * The chip is what marks its links, so they are written as plain text and only take a colour when pointed at.
+ */
+a.ref-link,
+.ref-entry {
+  border: 1px solid var(--control-border);
+  border-radius: 6px;
+  background: var(--surface);
+  font-size: 13px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
+/* The record's name on the chip itself, its fields on a tinted part that takes a line of its own if it must. */
+.ref-entry {
+  display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.ref-fields {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  background: var(--fill);
+  list-style: none;
+}
+
+a:is(.ref-link, .ref-record, .ref-field) {
+  display: inline-block;
+  padding: 2px 9px;
+  color: var(--text-strong);
+  font-weight: 500;
+  text-decoration: none;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+}
+
+a.ref-field {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+a:is(.ref-link, .ref-record, .ref-field):is(:hover, :active, :focus-visible) {
+  background: var(--fill-accent);
+  color: var(--accent-selected);
 }
 
 a.ref-link:is(:hover, :active, :focus-visible) {
   border-color: var(--accent-border);
-  background: var(--fill-accent);
-  color: var(--accent-selected-hover);
-  text-decoration-thickness: 2px;
 }
 
-a.ref-link:focus-visible {
+/* Inside the edge, where the rounded corners of an entry do not cut it off. */
+a:is(.ref-link, .ref-record, .ref-field):focus-visible {
   outline: 2px solid var(--accent);
-  outline-offset: 1px;
+  outline-offset: -2px;
 }
 
 .copy-fqn {
@@ -1703,15 +1758,22 @@ a.ref-link:focus-visible {
   cursor: help;
 }
 
-/* A name that leads somewhere is told from one that does not by its underline. */
+/* A name that leads somewhere is dark and heavier, as on the chips above the table; the rest has the tag's colour. */
 .type-tags .ant-tag a {
-  text-decoration: underline;
-  text-underline-offset: 2px;
+  color: var(--text-strong);
+  font-weight: 500;
+  text-decoration: none;
   cursor: pointer;
 }
 
-.type-tags .ant-tag a:is(:hover, :focus-visible) {
-  text-decoration-thickness: 2px;
+.type-tags .ant-tag a:is(:hover, :active, :focus-visible) {
+  color: var(--accent-selected);
+}
+
+/* antd's colours for the kinds of tag would win otherwise. */
+.type-tags .ant-tag:has(a:is(:hover, :active, :focus-visible)) {
+  border-color: var(--accent-border) !important;
+  background: var(--fill-accent) !important;
 }
 
 .type-tags .ant-tag a:focus-visible {

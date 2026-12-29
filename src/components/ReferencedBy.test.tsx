@@ -116,8 +116,14 @@ const show = async (uses: Uses) => {
 };
 
 const section = () => screen.queryByRole("navigation", { name: "Referenced by" });
-const chips = () => Array.from(document.querySelectorAll(".ref-link"));
+/** The links to fields, one for each reference, and the entries, one for each record. */
+const chips = () => Array.from(document.querySelectorAll(".ref-field"));
+const entries = () => Array.from(document.querySelectorAll(".ref-entry"));
+const fieldNames = () => chips().map(chip => chip.getAttribute("aria-label"));
 const toggle = () => screen.getByRole("button", { name: /Referenced by/ });
+const filter = () => screen.getByRole("searchbox", { name: "Filter references by record or field name" });
+const search = (value: string) => fireEvent.change(filter(), { target: { value } });
+const matches = () => within(section()!).getByRole("status");
 
 describe("Referenced by", () => {
     it("shows up to 8 fields at once, on a top-level type, each linking to where it is defined", async () => {
@@ -183,7 +189,7 @@ describe("Referenced by", () => {
         fireEvent.click(toggle());
 
         const groups = Array.from(document.querySelectorAll(".type-references-namespace"), heading => (
-            [heading.textContent, within(heading.parentElement!).getAllByRole("link").map(link => link.textContent)]
+            [heading.textContent, Array.from(heading.parentElement!.querySelectorAll(".ref-field"), link => link.getAttribute("aria-label"))]
         ));
         expect(groups.slice(0, 3)).toEqual([
             ["(no namespace)", ["Bare.genre"]],
@@ -193,19 +199,150 @@ describe("Referenced by", () => {
         expect(groups).toHaveLength(4);
     });
 
-    it("renders 100 at first, and 100 more each time it is asked", async () => {
-        await show(many(214, 130));
-        expect(toggle()).toHaveAccessibleName("Referenced by 214 fields in 130 records");
+    it("has one entry per record, with its name and each of its fields as links", async () => {
+        await show({ "com.example.Film": { originalGenre: "", genre: "" }, "com.example.Series": { genre: "" } });
+
+        expect(entries()).toHaveLength(2);
+        const film = within(entries()[0] as HTMLElement);
+        expect(film.getAllByRole("link").map(link => link.textContent)).toEqual(["Film", "genre", "originalGenre"]);
+        const record = film.getByRole("link", { name: "Film" });
+        expect(record).toHaveAttribute("href", "/com.example.Film");
+        expect(record).toHaveAttribute("title", "com.example.Film");
+        const field = film.getByRole("link", { name: "Film.originalGenre" });
+        expect(field).toHaveAttribute("href", "/com.example.Film?field=originalGenre");
+        expect(field).toHaveAttribute("title", "com.example.Film.originalGenre");
+        expect(film.getByRole("list", { name: "Fields of Film" })).toBeInTheDocument();
+    });
+
+    it("links a record to its own file when the sources of its fields differ, and each field to its own", async () => {
+        await show({
+            "com.example.Mixed": { a: "com.example.Series", b: "" },
+            "com.example.Nested": { a: "com.example.Film", b: "com.example.Series" },
+        });
+        const link = (name: string) => screen.getByRole("link", { name });
+
+        expect(link("Mixed")).toHaveAttribute("href", "/com.example.Mixed");
+        expect(link("Mixed.a")).toHaveAttribute("href", "/com.example.Mixed?source=com.example.Series&field=a");
+        expect(link("Mixed.b")).toHaveAttribute("href", "/com.example.Mixed?field=b");
+        expect(link("Nested")).toHaveAttribute("href", "/com.example.Nested?source=com.example.Film");
+        expect(link("Nested.b")).toHaveAttribute("href", "/com.example.Nested?source=com.example.Series&field=b");
+    });
+
+    it("has only the link to the record for a field without a name", async () => {
+        await show({ "com.example.Episode": { "": "com.example.Series" } });
+
+        expect(screen.getByRole("link", { name: "Episode" }))
+            .toHaveAttribute("href", "/com.example.Episode?source=com.example.Series");
+        expect(chips()).toEqual([]);
+        expect(within(section()!).getAllByRole("link")).toHaveLength(1);
+    });
+
+    it("renders 100 records at first, and 100 more each time, keeping the fields of one together", async () => {
+        await show(many(460, 230));
+        expect(toggle()).toHaveAccessibleName("Referenced by 460 fields in 230 records");
 
         fireEvent.click(toggle());
-        expect(chips()).toHaveLength(100);
-
-        fireEvent.click(screen.getByRole("button", { name: "Show 100 more" }));
+        expect(entries()).toHaveLength(100);
         expect(chips()).toHaveLength(200);
 
-        fireEvent.click(screen.getByRole("button", { name: "Show 14 more" }));
-        expect(chips()).toHaveLength(214);
+        fireEvent.click(screen.getByRole("button", { name: "Show 100 more" }));
+        expect(entries()).toHaveLength(200);
+
+        fireEvent.click(screen.getByRole("button", { name: "Show 30 more" }));
+        expect(entries()).toHaveLength(230);
+        expect(chips()).toHaveLength(460);
         expect(screen.queryByRole("button", { name: /Show \d+ more/ })).not.toBeInTheDocument();
+    });
+
+    it("has a box to filter by only when open with more than 20 records", async () => {
+        await show(many(20, 20));
+        fireEvent.click(toggle());
+
+        expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
+    });
+
+    it("filters by the full name of a record, keeping all its fields, whatever the case", async () => {
+        await show({
+            ...many(21, 21),
+            "com.example.awards.Nomination": { genre: "", runnerUpGenre: "" },
+        });
+        expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
+        fireEvent.click(toggle());
+
+        search("EXAMPLE.Awards.nomi");
+
+        expect(fieldNames()).toEqual(["Nomination.genre", "Nomination.runnerUpGenre"]);
+        expect(matches()).toHaveTextContent("1 matching record");
+        expect(document.querySelectorAll(".type-references-namespace")).toHaveLength(1);
+    });
+
+    it("shows only the matching fields of a record that matches by a field", async () => {
+        await show({
+            ...many(21, 21),
+            "com.example.Film": { genre: "", runnerUpGenre: "" },
+            "com.example.Series": { RunnerUp: "" },
+        });
+        fireEvent.click(toggle());
+
+        search("runnerup");
+
+        expect(fieldNames()).toEqual(["Film.runnerUpGenre", "Series.RunnerUp"]);
+        expect(matches()).toHaveTextContent("2 matching records");
+        // The link to the record stays as it was.
+        expect(screen.getByRole("link", { name: "Film" })).toHaveAttribute("href", "/com.example.Film");
+
+        search("");
+
+        expect(entries()).toHaveLength(23);
+        expect(matches()).toBeEmptyDOMElement();
+    });
+
+    it("says so when nothing matches", async () => {
+        await show(many(21, 21));
+        fireEvent.click(toggle());
+
+        search("sequel");
+
+        expect(entries()).toEqual([]);
+        expect(matches()).toHaveTextContent("No record or field matches \u201csequel\u201d.");
+    });
+
+    it("filters the whole list, not only what is rendered, and starts from the first step again", async () => {
+        await show(many(230, 230));
+        fireEvent.click(toggle());
+
+        search("Record22");
+
+        expect(fieldNames()).toHaveLength(10);
+        expect(matches()).toHaveTextContent("10 matching records");
+
+        search("");
+        fireEvent.click(screen.getByRole("button", { name: "Show 100 more" }));
+        expect(entries()).toHaveLength(200);
+
+        search("field");
+
+        expect(matches()).toHaveTextContent("230 matching records");
+        expect(entries()).toHaveLength(100);
+        expect(screen.getByRole("button", { name: "Show 100 more" })).toBeInTheDocument();
+    });
+
+    it("is closed and unfiltered again on the page of another type", async () => {
+        await open(PAGE);
+        await requests[0].reply(found({ references: {
+            "com.example.Genre": many(30, 30),
+            "com.example.Film": many(30, 30),
+        } }));
+        fireEvent.click(toggle());
+        search("Record001");
+        expect(entries()).toHaveLength(1);
+
+        await go("/com.example.Film");
+
+        expect(toggle()).toHaveAttribute("aria-expanded", "false");
+        fireEvent.click(toggle());
+        expect(filter()).toHaveValue("");
+        expect(entries()).toHaveLength(30);
     });
 
     it("leads to the field, highlighted, in a record of another file", async () => {
