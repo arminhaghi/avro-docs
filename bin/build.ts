@@ -61,7 +61,7 @@ export function buildSite({ schemaFolder, outFolder, appFolder, site = {} }: Bui
     }
     checkOutputFolder(outFolder, schemaFolder);
     // Read before anything is written, so that a failure here leaves the output folder as it was.
-    const { files, entries, warnings } = loadSchemas(schemaFolder, outFolder);
+    const { files, entries, warnings } = loadSchemas(schemaFolder, outFolder, site.groups);
     const references = referencesJson({ files, entries });
 
     fs.mkdirSync(outFolder, { recursive: true });

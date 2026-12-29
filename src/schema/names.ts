@@ -37,3 +37,8 @@ export function resolveReference(reference: string, enclosingNamespace: string):
     }
     return `${enclosingNamespace}.${reference}`;
 }
+
+/** Whether a namespace is the one named or is below it, by whole segments. */
+export function isInNamespace(namespace: string, outer: string): boolean {
+    return namespace === outer || namespace.startsWith(`${outer}.`);
+}

@@ -1,13 +1,16 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Home from "./Home";
 import logoMarkLight from "./assets/logo-mark-light.svg";
 import logoMarkDark from "./assets/logo-mark.svg";
-import { SchemaIndexContext, SchemaIndexProvider } from "./context/data";
+import { SchemaIndexContext, SchemaIndexProvider, SiteInfoContext } from "./context/data";
 import { ThemeProvider } from "./context/theme";
 import { createSchemaIndex, IndexEntry } from "./schema/schemaIndex";
-import { readFavorites, readRecents, recordVisit, SavedPage, storageKey, toggleFavorite } from "./storage/savedPages";
+import type { SiteInfo } from "./schema/siteInfo";
+import type { NamedKind } from "./schema/types";
+import { writeBreakdownOpen } from "./storage/breakdown";
+import { clearRecents, readFavorites, readRecents, recordVisit, SavedPage, storageKey, toggleFavorite } from "./storage/savedPages";
 
 const entry = (name: string): IndexEntry => (
     { fullName: `com.example.${name}`, namespace: "com.example", name, type: "record", path: `files/${name}.avsc` }
@@ -354,5 +357,372 @@ describe("before there is a list to check saved pages against", () => {
         expect(cards("Favorites")).toEqual(["Person", "Title"]);
         expect(screen.getByText("Release 1.4.2")).toBeInTheDocument();
         expect(stored()).toEqual(before);
+    });
+});
+
+/** Puts `count` schemas in each namespace given, as the kind given. */
+const catalog = (parts: [namespace: string, count: number, kind?: NamedKind][]) => parts.flatMap(
+    ([namespace, count, kind = "record"], part) => Array.from({ length: count }, (_, i): IndexEntry => {
+        const name = `Star${part}x${i}`;
+        return { fullName: `${namespace}.${name}`, namespace, name, type: kind, path: `${name}.avsc` };
+    }),
+);
+
+/** Namespaces that are a group each, with the sizes given. */
+const groupsOf = (...sizes: number[]) => catalog(sizes.map((size, i) => [`org.sky.group${i}`, size]));
+
+const openCatalog = (entries: IndexEntry[], site: SiteInfo = {}) => render(
+    <SiteInfoContext value={site}>
+        <SchemaIndexContext value={createSchemaIndex(entries)}>
+            <MemoryRouter><Home /></MemoryRouter>
+        </SchemaIndexContext>
+    </SiteInfoContext>,
+);
+
+describe("the summary of the catalog", () => {
+    const items = () => Array.from(document.querySelectorAll(".home-strip-items > span"), item => item.textContent);
+
+    const rows = () => screen.queryAllByRole("listitem").map(row => row.textContent);
+
+    const barWidths = () => Array.from(document.querySelectorAll<HTMLElement>(".breakdown-bar"), bar => bar.style.width);
+
+    it("counts schemas, kinds, namespaces and namespace groups", () => {
+        openCatalog(catalog([
+            ["org.sky.stars.variable", 3],
+            ["org.sky.stars.binary", 2, "enum"],
+            ["org.sky.planets", 2, "fixed"],
+        ]));
+
+        expect(items()).toEqual([
+            "7 schemas", "3 records / 2 enums / 2 fixed", "3 namespaces", "2 namespace groups", "Hide breakdown",
+        ]);
+    });
+
+    it("uses the singular for one of anything", () => {
+        openCatalog(catalog([["org.sky.stars", 1]]));
+
+        expect(items()).toEqual(["1 schema", "1 record", "1 namespace"]);
+    });
+
+    it("leaves out kinds there are none of, and groups when there are as many as namespaces", () => {
+        openCatalog(catalog([["org.sky.stars", 1, "enum"], ["org.sky.planets", 1, "fixed"]]));
+
+        expect(items()).toEqual(["2 schemas", "1 enum / 1 fixed", "2 namespaces", "Hide breakdown"]);
+    });
+
+    it("counts one group that holds several namespaces, and has no button to break it down", () => {
+        openCatalog(catalog([["org.sky.stars.a", 1], ["org.sky.stars.b", 1], ["org.sky.stars", 1]]));
+
+        expect(items()).toEqual(["3 schemas", "3 records", "3 namespaces", "1 namespace group"]);
+        expect(screen.queryByRole("button", { name: /breakdown/ })).not.toBeInTheDocument();
+        expect(screen.queryByRole("list")).not.toBeInTheDocument();
+    });
+
+    it("opens and closes the breakdown with a button that says which it does", () => {
+        openCatalog(groupsOf(2, 1));
+        fireEvent.click(button("Hide breakdown"));
+        const toggle = button("View breakdown");
+        const panel = document.getElementById(toggle.getAttribute("aria-controls")!)!;
+        expect(toggle).toHaveAttribute("aria-expanded", "false");
+        expect(panel).toBeEmptyDOMElement();
+
+        fireEvent.click(toggle);
+
+        expect(toggle).toHaveAccessibleName("Hide breakdown");
+        expect(toggle).toHaveAttribute("aria-expanded", "true");
+        expect(within(panel).getByRole("list")).toBeInTheDocument();
+
+        fireEvent.click(toggle);
+
+        expect(toggle).toHaveAccessibleName("View breakdown");
+        expect(toggle).toHaveAttribute("aria-expanded", "false");
+        expect(panel).toBeEmptyDOMElement();
+    });
+
+    it("gives each group its share, count and a bar against the largest", () => {
+        openCatalog(catalog([["org.sky.stars.variable", 4], ["org.sky.stars.binary", 4], ["org.sky.planets", 2]]));
+
+        expect(screen.getByRole("heading", { level: 2, name: "Schemas by namespace group" })).toBeInTheDocument();
+        expect(rows()).toEqual(["org.sky.stars 80% 8", "org.sky.planets 20% 2"]);
+        expect(barWidths()).toEqual(["100%", "25%"]);
+        expect(screen.getByText("org.sky.stars")).toHaveAttribute("title", "org.sky.stars");
+    });
+
+    it("speaks of namespaces when no group holds more than one", () => {
+        openCatalog(groupsOf(2, 1));
+
+        expect(screen.getByRole("heading", { level: 2, name: "Schemas by namespace" })).toBeInTheDocument();
+    });
+
+    it("lists eight groups in full", () => {
+        openCatalog(groupsOf(8, 7, 6, 5, 4, 3, 2, 1));
+
+        expect(rows()).toHaveLength(8);
+        expect(screen.queryByText(/other group/)).not.toBeInTheDocument();
+    });
+
+    it("lists the top six of more than eight groups, and sums up the rest", () => {
+        openCatalog(groupsOf(9, 8, 7, 6, 5, 4, 3, 2, 1));
+
+        expect(rows()).toHaveLength(6);
+        expect(rows()[5]).toBe("org.sky.group5 9% 4");
+        expect(screen.getByText("+3 other groups, 6 schemas")).toBeInTheDocument();
+    });
+
+    /** Namespaces org.sky.group0 and up, pinned by number. */
+    const pins = (...numbers: number[]) => ({ groups: numbers.map(number => `org.sky.group${number}`) });
+
+    it("lists a small pinned group first, and measures the bars against the largest listed", () => {
+        openCatalog(groupsOf(8, 4, 2), pins(2));
+
+        expect(rows()).toEqual(["org.sky.group2 14% 2", "org.sky.group0 57% 8", "org.sky.group1 29% 4"]);
+        expect(barWidths()).toEqual(["25%", "100%", "50%"]);
+    });
+
+    it("lists every group of eight, pinned ones first", () => {
+        openCatalog(groupsOf(8, 7, 6, 5, 4, 3, 2, 1), pins(7, 6));
+
+        expect(rows()).toHaveLength(8);
+        expect(rows().slice(0, 3)).toEqual(["org.sky.group7 3% 1", "org.sky.group6 6% 2", "org.sky.group0 22% 8"]);
+    });
+
+    it("makes up six rows with the largest of the others after the pinned groups", () => {
+        openCatalog(groupsOf(9, 8, 7, 6, 5, 4, 3, 2, 1), pins(8, 7));
+
+        expect(rows().map(row => row!.split(" ")[0])).toEqual(
+            [8, 7, 0, 1, 2, 3].map(number => `org.sky.group${number}`),
+        );
+        expect(screen.getByText("+3 other groups, 12 schemas")).toBeInTheDocument();
+    });
+
+    it("lists all pinned groups when there are six or more, and no others", () => {
+        openCatalog(groupsOf(9, 8, 7, 6, 5, 4, 3, 2, 1), pins(2, 3, 4, 5, 6, 7, 8));
+
+        expect(rows().map(row => row!.split(" ")[0])).toEqual(
+            [2, 3, 4, 5, 6, 7, 8].map(number => `org.sky.group${number}`),
+        );
+        // The largest group of all is not listed, so the largest one that is fills its row.
+        expect(barWidths()[0]).toBe("100%");
+        expect(screen.getByText("+2 other groups, 17 schemas")).toBeInTheDocument();
+    });
+
+    it("counts a pinned group, and has no breakdown when the pins make everything one group", () => {
+        openCatalog(groupsOf(2, 1), { groups: ["org.sky"] });
+
+        expect(items()).toEqual(["3 schemas", "3 records", "2 namespaces", "1 namespace group"]);
+        expect(screen.queryByRole("list")).not.toBeInTheDocument();
+    });
+
+    it("is not shown when there are no schemas", () => {
+        openCatalog([]);
+
+        expect(screen.queryByText(/schemas?$/)).not.toBeInTheDocument();
+        expect(document.querySelector(".home-dock")).not.toBeInTheDocument();
+    });
+});
+
+describe("whether the breakdown is open", () => {
+    const schemas = groupsOf(2, 1);
+    const saved: SavedPage = { fullName: "org.sky.group0.Star0x0", kind: "record" };
+    const gone: SavedPage = { fullName: "org.sky.group0.Gone", kind: "record" };
+
+    /** A new visit to the home page, as after opening a schema and coming back, or a reload. */
+    const visit = (entries = schemas) => {
+        cleanup();
+        openCatalog(entries);
+    };
+
+    const isOpen = () => {
+        const expanded = screen.getByRole("button", { name: /breakdown/ }).getAttribute("aria-expanded") === "true";
+        expect(!!screen.queryByRole("heading", { name: /^Schemas by/ })).toBe(expanded);
+        return expanded;
+    };
+
+    const press = () => fireEvent.click(screen.getByRole("button", { name: /breakdown/ }));
+
+    const stored = () => localStorage.getItem(storageKey("breakdown"));
+
+    const scrollIntoView = vi.fn();
+
+    beforeEach(() => {
+        scrollIntoView.mockClear();
+        // jsdom has none. With no stylesheet either, the summary counts as an ordinary part of the page.
+        Element.prototype.scrollIntoView = scrollIntoView;
+    });
+
+    afterEach(() => {
+        delete (Element.prototype as Partial<Element>).scrollIntoView;
+        vi.restoreAllMocks();
+    });
+
+    it("is open on a first visit, which stores nothing and leaves the search box the focus", () => {
+        visit();
+
+        expect(isOpen()).toBe(true);
+        expect(stored()).toBeNull();
+        expect(screen.getByRole("combobox")).toHaveFocus();
+        expect(scrollIntoView).not.toHaveBeenCalled();
+    });
+
+    it.each([["a recently viewed page", recordVisit], ["a favorite", toggleFavorite]])(
+        "starts closed for a visitor with %s", (_case, save) => {
+            save(saved);
+            visit();
+
+            expect(isOpen()).toBe(false);
+            expect(stored()).toBeNull();
+        });
+
+    it("stays as such a visitor last left it", () => {
+        recordVisit(saved);
+        visit();
+
+        press();
+        expect(stored()).toBe("open");
+        visit();
+        expect(isOpen()).toBe(true);
+
+        press();
+        expect(stored()).toBe("closed");
+        visit();
+        expect(isOpen()).toBe(false);
+    });
+
+    it("is closed when a first-time visitor comes back from a schema", () => {
+        visit();
+        recordVisit(saved);
+        visit();
+
+        expect(isOpen()).toBe(false);
+    });
+
+    it.each(["open", "closed"])("opens with no saved pages although it was left %s, and a press is not stored", left => {
+        localStorage.setItem(storageKey("breakdown"), left);
+        visit();
+        expect(isOpen()).toBe(true);
+
+        press();
+
+        expect(isOpen()).toBe(false);
+        expect(stored()).toBe(left);
+        visit();
+        expect(isOpen()).toBe(true);
+    });
+
+    it("counts saved pages whose file is gone as none", () => {
+        recordVisit(gone);
+        toggleFavorite(gone);
+        visit();
+
+        expect(isOpen()).toBe(true);
+        press();
+        expect(stored()).toBeNull();
+    });
+
+    it("does not move when the saved pages are cleared, and a press is then not stored", () => {
+        recordVisit(saved);
+        visit();
+
+        fireEvent.click(button("Clear recently viewed"));
+
+        expect(isOpen()).toBe(false);
+        press();
+        expect(isOpen()).toBe(true);
+        expect(stored()).toBeNull();
+    });
+
+    it("does not move when the last favorite is removed", () => {
+        toggleFavorite(saved);
+        visit();
+
+        fireEvent.click(button("Remove Star0x0 from favorites"));
+
+        expect(isOpen()).toBe(false);
+    });
+
+    it("does not move when another tab visits a page, and a press is then stored", () => {
+        visit();
+
+        act(() => {
+            recordVisit(saved);
+            window.dispatchEvent(new StorageEvent("storage"));
+        });
+
+        expect(isOpen()).toBe(true);
+        press();
+        expect(stored()).toBe("closed");
+    });
+
+    it("scrolls to the summary only when a press opens it", () => {
+        recordVisit(saved);
+        localStorage.setItem(storageKey("breakdown"), "open");
+        visit();
+        expect(scrollIntoView).not.toHaveBeenCalled();
+
+        press();
+        expect(scrollIntoView).not.toHaveBeenCalled();
+
+        press();
+        expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    });
+
+    it.each(["", "true", "OPEN", "{\"open\":true}"])("takes a stored %j as closed", value => {
+        recordVisit(saved);
+        localStorage.setItem(storageKey("breakdown"), value);
+        visit();
+
+        expect(isOpen()).toBe(false);
+    });
+
+    it("is kept until the page is closed when storage is blocked", () => {
+        vi.spyOn(window, "localStorage", "get").mockImplementation(() => {
+            throw new DOMException("blocked", "SecurityError");
+        });
+        visit();
+        expect(isOpen()).toBe(true);
+        press();
+        expect(isOpen()).toBe(false);
+
+        recordVisit(saved);
+        visit();
+        expect(isOpen()).toBe(false);
+        press();
+        visit();
+        expect(isOpen()).toBe(true);
+
+        // What was kept in memory goes once it can be stored, so it does not reach the tests after this one.
+        vi.restoreAllMocks();
+        writeBreakdownOpen(false);
+        clearRecents();
+    });
+
+    it("still opens and closes when storage is full", () => {
+        recordVisit(saved);
+        vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+            throw new DOMException("full", "QuotaExceededError");
+        });
+        visit();
+
+        press();
+
+        expect(isOpen()).toBe(true);
+        vi.restoreAllMocks();
+        writeBreakdownOpen(false);
+    });
+
+    it("has nothing to open with only one group, on a first visit or when it was left open", () => {
+        const one = groupsOf(3);
+        const nothing = () => {
+            expect(screen.queryByRole("button", { name: /breakdown/ })).not.toBeInTheDocument();
+            expect(screen.queryByRole("heading", { name: /^Schemas by/ })).not.toBeInTheDocument();
+        };
+
+        visit(one);
+        nothing();
+
+        recordVisit(saved);
+        localStorage.setItem(storageKey("breakdown"), "open");
+        visit(one);
+        nothing();
     });
 });

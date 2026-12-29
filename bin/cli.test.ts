@@ -377,6 +377,16 @@ describe("site options", () => {
             "--repo-url", "https://ci:secret-token@example.com/sky.git",
             "must not contain a user name or password, because it is shown on the site",
         ],
+        ["--group", "com..sky", "cannot have an empty part, as in \"a..b\" or with a dot at either end"],
+        ["--group", ".com.example", "cannot have an empty part, as in \"a..b\" or with a dot at either end"],
+        ["--group", "com.example.", "cannot have an empty part, as in \"a..b\" or with a dot at either end"],
+        ["--group", "com.example sky", "cannot contain spaces"],
+        ["--group", "com.example.sky,org.example", "takes one namespace without commas; repeat the option for each one"],
+        ["--group", "com.example.sky, org.example", "takes one namespace without commas; repeat the option for each one"],
+        ["--group", "com.example.*", "cannot contain wildcards; a namespace takes in all that are below it"],
+        ["--group", "com.example.sk?", "cannot contain wildcards; a namespace takes in all that are below it"],
+        ["--group", "com.example\tsky", "cannot contain control characters, such as line breaks"],
+        ["--group", "com.example\u0007", "cannot contain control characters, such as line breaks"],
     ];
 
     it.each(rejected)("reject %s %j for both commands", async (option, value, problem) => {
@@ -417,6 +427,57 @@ describe("site options", () => {
         expect(await (await fetch(url)).text()).toContain("<title>Avro Docs</title>");
     });
 
+    it("writes each --group once, trimmed, in the order first given", async () => {
+        expect(await build(
+            "--group", " com.example.sky ", "--group", "com.example", "--group=", "--group", "com.example.sky",
+        )).toBe(0);
+
+        expect(index().groups).toEqual(["com.example.sky", "com.example"]);
+        expect(Object.keys(index())).toEqual(["groups", "schemas"]);
+        expect(stderr).toEqual([]);
+    });
+
+    it("writes no groups when every --group is empty", async () => {
+        expect(await build("--group", "", "--group", "  ")).toBe(0);
+
+        expect(Object.keys(index())).toEqual(["schemas"]);
+    });
+
+    it("takes a --group with any letters a schema may have in its namespace", async () => {
+        write(path.join(schemas, "Etoile.avsc"), JSON.stringify(
+            { type: "record", name: "Etoile", namespace: "org.example.\u00e9toiles-2", fields: [] },
+        ));
+
+        expect(await build("--group", "org.example.\u00e9toiles-2", "--strict")).toBe(0);
+    });
+
+    const noSchemaIn = (group: string) => `Warning: No schema is in the namespace ${group}, given with --group, or below it`;
+
+    it.each(["org.example", "com.example.sk", "com.example.Sky", "com.example.sky.moons"])(
+        "warns that no schema is in --group %s, which --strict fails on", async group => {
+            expect(await build("--group", group)).toBe(0);
+            expect(stderr).toEqual([noSchemaIn(group)]);
+            expect(index().groups).toEqual([group]);
+
+            expect(await build("--group", group, "--strict")).toBe(1);
+        });
+
+    it("has nothing to warn about for a --group that holds schemas, in it or below it", async () => {
+        expect(await build("--group", "com.example", "--group", "com.example.sky", "--strict")).toBe(0);
+
+        expect(stderr).toEqual([]);
+    });
+
+    it("gives the groups to the server, which serves them and warns of one without schemas", async () => {
+        expect(await run(
+            "serve", "-s", schemas, "-p", "0", "--host", "127.0.0.1", "--group", "com.example", "--group", "org.example",
+        )).toBe(0);
+
+        const url = stdout[0].split(" at ")[1];
+        expect((await (await fetch(new URL("schema-index.json", url))).json()).groups).toEqual(["com.example", "org.example"]);
+        expect(stderr).toEqual([noSchemaIn("org.example")]);
+    });
+
     it("supports --no-sidebar on build and serve", async () => {
         expect(await build("--no-sidebar")).toBe(0);
         expect(index().sidebar).toBe(false);
@@ -453,6 +514,7 @@ describe("usage", () => {
         [["build", "--schemas", "a", "--out", "b", "--sidebar"], "Unknown option '--sidebar'."],
         [["serve", "--schemas", "a", "--sidebar"], "Unknown option '--sidebar'."],
         [["build", "--schemas"], "Option '-s, --schemas <value>' argument missing."],
+        [["build", "--group"], "Option '--group <value>' argument missing."],
         [["publish"], "Unknown command 'publish'."],
         [["--strict"], "Missing command."],
         [["build", "here", "--schemas", "a", "--out", "b"], "Unexpected argument 'here'."],
@@ -473,6 +535,7 @@ describe("usage", () => {
         expect(stdout).toHaveLength(1);
         expect(stdout[0]).toContain("avro-docs build --schemas <folder> --out <folder> [--strict]");
         expect(stdout[0]).toContain("avro-docs serve --schemas <folder>");
+        expect(stdout[0]).toContain("[--group <namespace>]...");
         expect(stderr).toEqual([]);
     });
 
@@ -645,6 +708,20 @@ describe("serve", () => {
         expect(await nextEvent()).toBe("data: reload\n\n");
         expect((await (await get("schema-index.json")).json()).schemas).toHaveLength(4);
         expect(warnings).toEqual(["Warning: Comet.avsc is not self-contained: it uses but does not define com.example.sky.Tail"]);
+        await events.cancel();
+    });
+
+    it("warns of a group without schemas once, not again at every reload", async () => {
+        const site = { groups: ["org.example"] };
+        const warn = (line: string) => warnings.push(line);
+        server = await startServer({ schemaFolder: schemas, appFolder, port: 0, host: "127.0.0.1", site, warn });
+        const events = (await get("__avro-docs/events")).body!.getReader();
+        await events.read();
+
+        write(path.join(schemas, "Comet.avsc"), record("Comet"));
+        await events.read();
+
+        expect(warnings).toEqual(["Warning: No schema is in the namespace org.example, given with --group, or below it"]);
         await events.cancel();
     });
 

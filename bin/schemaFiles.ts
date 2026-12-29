@@ -1,5 +1,6 @@
 import * as fs from "node:fs";
 import path from "node:path";
+import { isInNamespace } from "../src/schema/names";
 import { buildReferences } from "../src/schema/references";
 import { buildIndex, IndexEntry, SchemaFile } from "../src/schema/schemaIndex";
 import type { SiteInfo } from "../src/schema/siteInfo";
@@ -75,24 +76,34 @@ export function findSchemaFiles(folder: string, skip?: string): string[] {
     return walk(folder, "");
 }
 
-/** Reads the schema files of a folder and lists their types, with what is wrong with them. */
-export function loadSchemas(folder: string, skip?: string): Schemas {
+/**
+ * Reads the schema files of a folder and lists their types, with what is wrong with them. `groups` are the
+ * pinned namespaces, to be checked against the schemas found.
+ */
+export function loadSchemas(folder: string, skip?: string, groups: string[] = []): Schemas {
     const files = findSchemaFiles(folder, skip).flatMap(file =>
         unlessRemoved(() => [{ path: file, content: fs.readFileSync(path.join(folder, file), "utf8") }]));
     const { entries, warnings } = buildIndex(files);
     if (files.length === 0) {
         warnings.push(`No .avsc files were found in ${folder}`);
     }
+    // Likely a typo, and otherwise the group would be missing from the site without a word.
+    for (const group of groups) {
+        if (!entries.some(entry => isInNamespace(entry.namespace, group))) {
+            warnings.push(`No schema is in the namespace ${group}, given with --group, or below it`);
+        }
+    }
     return { files, entries, warnings };
 }
 
-export function indexJson(entries: IndexEntry[], { title, repoUrl, release, sidebar }: SiteInfo = {}): string {
+export function indexJson(entries: IndexEntry[], { title, repoUrl, release, sidebar, groups }: SiteInfo = {}): string {
     // A key without a value is not written, so the file only has what was set.
     return `${JSON.stringify({
         title,
         repoUrl,
         release,
         sidebar: sidebar === false ? false : undefined,
+        groups: groups?.length ? groups : undefined,
         schemas: entries,
     }, null, 2)}\n`;
 }

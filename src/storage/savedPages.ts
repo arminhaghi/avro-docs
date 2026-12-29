@@ -30,15 +30,15 @@ export function savedPagePath({ fullName, source }: SavedPage, index: SchemaInde
  * GitHub Pages serves many projects from one origin, so keys carry the path the app is served from.
  * The build's base URL is relative ("./"), which only says where that is once resolved against the page.
  */
-export function storageKey(list: "recent" | "favorites"): string {
-    return `avro-docs:${new URL(import.meta.env.BASE_URL, window.location.href).pathname}:${list}`;
+export function storageKey(name: "recent" | "favorites" | "breakdown"): string {
+    return `avro-docs:${new URL(import.meta.env.BASE_URL, window.location.href).pathname}:${name}`;
 }
 
 /** What could not be stored (storage blocked or full), so that it still works until the page is closed. */
 const unsaved = new Map<string, string>();
 const listeners = new Set<() => void>();
 
-function readText(key: string): string | null {
+export function readText(key: string): string | null {
     const kept = unsaved.get(key);
     if (kept !== undefined) {
         return kept;
@@ -50,7 +50,7 @@ function readText(key: string): string | null {
     }
 }
 
-function writeText(key: string, text: string): void {
+export function writeText(key: string, text: string): void {
     try {
         window.localStorage.setItem(key, text);
         unsaved.delete(key);

@@ -9,6 +9,7 @@ Avro Docs turns a folder of [Apache Avro](https://avro.apache.org/) schema files
 - Write `doc` attributes in [Markdown](https://commonmark.org/help/); they are rendered as formatted text.
 - View any type as JSON and copy it. A nested type is copied as a self-contained schema.
 - Mark favorites, put them in your own order, and see recently viewed types on the home page. Both are kept in your browser.
+- Sum up the whole catalog at the foot of the home page: schemas by kind, and a breakdown by [namespace group](#namespace-groups), with the groups you choose listed first.
 
 The result is a static site with no backend, so it can be hosted anywhere.
 
@@ -76,11 +77,12 @@ npm install --save-dev avro-docs
 | `--repo-url <url>` | | `build`, `serve` | Adds a "Schema repository" link to the footer. Must be an `http` or `https` URL with no user name or password in it. |
 | `--release <text>` | | `build`, `serve` | A label for the version of the schemas, such as `1.4.2` or a git tag, shown in the footer as "Release 1.4.2". Any text of at most 40 characters; it is not read from git or anywhere else. |
 | `--no-sidebar` | | `build`, `serve` | Hides the schema browser sidebar on type pages. The sidebar is shown by default. |
+| `--group <namespace>` | | `build`, `serve` | Pins a [namespace group](#namespace-groups) in the home page's breakdown. Repeat the option for more groups; do not separate them with commas. |
 | `--strict` | | `build` | Exit with code 1 if there are warnings. The site is still written. |
 | `--port <number>` | `-p` | `serve` | Port to listen on. Default 4173. |
 | `--host <name>` | | `serve` | Host name or address to listen on. Default `localhost`, which answers only requests made to this machine by a localhost name; another value, such as `0.0.0.0`, opens the preview to other machines. |
 
-`--title`, `--repo-url` and `--release` are optional, and an empty value counts as not given. A site with its own title keeps a small "Built with Avro Docs" credit in the footer. `--version` is the version of Avro Docs itself, not of your schemas.
+`--title`, `--repo-url`, `--release` and `--group` are optional, and an empty value counts as not given. A site with its own title keeps a small "Built with Avro Docs" credit in the footer. `--version` is the version of Avro Docs itself, not of your schemas.
 
 The output folder is created if it does not exist. To protect against a mistyped path, `build` refuses to write into a folder that already has files in it, unless that folder is the output of an earlier build. On a rebuild the previous schemas and app files are replaced, and other files you added to the folder, such as `CNAME`, are kept.
 
@@ -88,9 +90,9 @@ Exit codes:
 
 | Code | Meaning |
 | --- | --- |
-| 0 | The site was built. Warnings about individual schema files do not change this. |
+| 0 | The site was built. Warnings, about schema files or a `--group` with no schemas, do not change this. |
 | 1 | The build failed, for example because the schema folder does not exist, or `--strict` was given and there were warnings. |
-| 2 | The command line was wrong: an unknown command or option, a required option is missing, or a value is not accepted, such as a `--repo-url` that is not an `http` or `https` URL. |
+| 2 | The command line was wrong: an unknown command or option, a required option is missing, or a value is not accepted, such as a `--repo-url` that is not an `http` or `https` URL or a `--group` that is not a namespace. |
 
 ## Your schemas
 
@@ -111,7 +113,19 @@ Above a type's documentation are two rows of links:
 - **Referenced by** matches full names across files. It has one entry per record that uses the type, with each field that does so, and lists each record and field once, however many files hold a copy of that record. A record's references to itself are left out. More than 8 fields are behind a button, grouped by namespace; with more than 20 records the open list can be filtered by record or field name.
 - **Depends on**, on a record's page, lists the records, enums and fixed types that the record uses: those of its own fields, through arrays, maps and unions, and behind a button those reached only through them. With more than 8 of the former, the whole list is behind a button. It comes from the schema file the page shows, so a name that the file never defines is left out.
 
-A schema folder with no `.avsc` files in it also gives a warning, and a site with an empty list. Use `--strict` to make a build fail on warnings, for example in CI.
+A schema folder with no `.avsc` files in it also gives a warning, and a site with an empty list. A `--group` with no schema in its namespace or below it, likely a typo, gives a warning and is left out. Use `--strict` to make a build fail on warnings, for example in CI.
+
+### Namespace groups
+
+The home page's breakdown counts top-level types by namespace group. By default a group is the first parts of a namespace: one more than all your namespaces share, and at least three. So `org.example.sky.stars.catalog` and `org.example.sky.stars.spectra` are both counted in `org.example.sky.stars`, if other namespaces branch off at `org.example.sky`. A shorter namespace is a group of its own.
+
+`--group` makes a group of a namespace and everything below it, and lists it first, however small, in the order given:
+
+```bash
+npx avro-docs build --schemas ./schemas --out ./site --group org.example.sky.stars.catalog --group org.example.sky
+```
+
+A type is counted once, in the most specific group that holds it: here `org.example.sky` has everything below it except what is in `org.example.sky.stars.catalog`. Other types are grouped as before. Namespaces are matched by whole parts and by case.
 
 ## Deploying
 
@@ -120,7 +134,7 @@ A schema folder with no `.avsc` files in it also gives a warning, and a site wit
 - The site uses relative URLs and hash-based routing (`/#/com.example.movies.titles.Title`), so it works at the root of a domain or under any sub-path, with no rewrite rules.
 - It must be served over HTTP. Opening `index.html` straight from disk does not work, because browsers block the requests that load the schema files.
 - The output holds the app, a copy of your schema files under `avro/`, and two files made from them:
-  - `schema-index.json`, which the app loads when it starts: the list of schemas, with the title, repository link and release label if you set them, and whether the sidebar is hidden.
+  - `schema-index.json`, which the app loads when it starts: the list of schemas, with the title, repository link, release label and pinned groups if you set them, and whether the sidebar is hidden.
   - `schema-references.json`, which the app loads when a type's page first needs it: the record fields that use each type.
 
 ### GitHub Pages

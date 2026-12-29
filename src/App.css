@@ -128,6 +128,9 @@
   --home-search-border: var(--control-border);
   --home-toggle-border: var(--control-border);
   --home-toggle-text: var(--text-muted);
+  /* The breakdown of the catalog and the bars in it. Both are opaque: it lies over the page. */
+  --home-breakdown-bg: var(--surface);
+  --home-bar-bg: #dbeafe;
 }
 
 :root[data-theme="dark"] {
@@ -223,6 +226,9 @@
   --home-search-border: var(--surface-border);
   --home-toggle-border: var(--header-border);
   --home-toggle-text: var(--header-text);
+  /* The tint of the home page's cards, made opaque. */
+  --home-breakdown-bg: #0f183a;
+  --home-bar-bg: #1d2f63;
 }
 
 /* Title and search share a row; on narrow screens the search wraps onto its own. */
@@ -792,12 +798,6 @@ a.sidebar-link:focus-visible {
   text-align: center;
 }
 
-.home-stats {
-  margin: 12px 0 0;
-  color: var(--home-muted);
-  font-size: 13px;
-}
-
 /* The items of the footer line; each dot stays with the item before it when the line wraps. */
 .site-details {
   display: flex;
@@ -822,6 +822,221 @@ a.sidebar-link:focus-visible {
 .home-footer a {
   color: var(--home-footer-link);
   text-decoration: underline;
+}
+
+/* The catalog's summary stays at the foot of the window, so it does not move as the breakdown opens. */
+.home-dock {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+}
+
+/*
+ * Room under the page, so that a focused element is not left behind the dock; the app measures it. Not
+ * while the focus is in the dock itself, which scrolling cannot move: the page would jump to its end.
+ */
+:root:has(.home-dock) {
+  scroll-padding-bottom: var(--dock-height, 0);
+}
+
+:root:has(.home-dock:focus-within) {
+  scroll-padding-bottom: 0;
+}
+
+/* Navy like the header, in both themes. The border parts it from the dark page, which is navy too. */
+.home-strip {
+  padding: 8px 16px;
+  border-top: 1px solid var(--header-border);
+  background: var(--navy);
+  color: var(--header-text);
+  font-size: 13px;
+}
+
+/*
+ * Each item has a rule on its left. The row is pulled left so that the rule of the first item on every
+ * line falls outside this box, which cuts it off but leaves room for the button's focus outline. A strip
+ * that fits on one line is centred; one that wraps fills the width, and its lines start at the left.
+ */
+.home-strip-clip {
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto;
+  clip-path: inset(-8px -8px -8px -6px);
+}
+
+.home-strip-items {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  row-gap: 4px;
+  margin: 0 -12px 0 -13px;
+}
+
+.home-strip-items > span {
+  padding: 0 12px;
+  border-left: 1px solid var(--header-border);
+  line-height: 28px;
+}
+
+.home-strip b {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.home-strip-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--header-border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--header-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.home-strip-toggle:hover {
+  background: var(--header-hover-bg);
+}
+
+.home-strip-toggle:focus-visible {
+  outline: 2px solid var(--header-focus);
+  outline-offset: 2px;
+}
+
+/*
+ * On a first visit it is open over the page, so it must stop short of the search box. What is taken off the
+ * window's height is the room for the search box and everything above it, and for the strip below.
+ */
+.home-breakdown {
+  max-height: min(40vh, 100vh - 360px);
+  overflow-y: auto;
+  padding: 12px 16px;
+  border-top: 1px solid var(--home-card-border);
+  background: var(--home-breakdown-bg);
+  box-shadow: 0 -4px 16px var(--drawer-shadow);
+}
+
+.home-breakdown:focus-visible {
+  outline: 2px solid var(--home-focus);
+  outline-offset: -2px;
+}
+
+.home-breakdown-body {
+  max-width: 800px;
+  margin: 0 auto;
+}
+
+/* Like the headings of Favorites and Recently viewed. */
+.home-breakdown h2 {
+  margin: 0 0 8px;
+  color: var(--home-muted);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 24px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+
+/* Read down the first column, then the second. */
+.breakdown-list {
+  columns: 2;
+  column-gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.breakdown-list li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+  padding: 4px 6px 4px 10px;
+  border: 1px solid var(--home-card-border);
+  border-radius: 6px;
+  color: var(--home-heading);
+  break-inside: avoid;
+}
+
+/* The group's size against the largest one listed, behind what the row says. */
+.breakdown-bar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: 5px;
+  background: var(--home-bar-bg);
+}
+
+.breakdown-name,
+.breakdown-share,
+.breakdown-count {
+  position: relative;
+}
+
+.breakdown-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.breakdown-share {
+  flex: none;
+  color: var(--home-muted);
+  font-size: 12px;
+}
+
+.breakdown-count {
+  flex: none;
+  min-width: 44px;
+  padding: 0 8px;
+  border: 1px solid var(--home-card-border);
+  border-radius: 999px;
+  background: var(--home-breakdown-bg);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.home-breakdown p.breakdown-others {
+  margin: 2px 0 0;
+  color: var(--home-muted);
+  font-size: 12px;
+}
+
+@media (max-width: 600px) {
+  .breakdown-list {
+    columns: 1;
+  }
+}
+
+/* The strip takes several lines on a phone, so they are closer together, and the title wraps above it. */
+@media (max-width: 480px) {
+  .home-breakdown {
+    max-height: min(40vh, 100vh - 470px);
+  }
+
+  .home-strip-items > span {
+    line-height: 22px;
+  }
+}
+
+/* A window this small has too little room to give any of it away: the summary ends the page instead. */
+@media (max-height: 560px), (max-width: 480px) and (max-height: 700px) {
+  .home-dock {
+    position: static;
+  }
+
+  /* It covers nothing there, and what is taken off for the search box would leave next to no height. */
+  .home-breakdown {
+    max-height: 40vh;
+  }
 }
 
 /*
