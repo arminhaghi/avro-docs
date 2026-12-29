@@ -51,10 +51,10 @@ const DependsOn = ({ definition, context }: PropsType): JSX.Element | null => {
             {collapsed ? (
                 toggle(`${direct.length + indirect.length} types`)
             ) : (
-                <>
+                <div className="type-references-shown">
                     <Types types={direct} context={context} />
                     {indirect.length > 0 && toggle(`+ ${indirect.length} indirect`)}
-                </>
+                </div>
             )}
             {expanded && (
                 <ReferencePanel id={id}>

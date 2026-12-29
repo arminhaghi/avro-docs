@@ -956,22 +956,52 @@ a.doc-link:focus-visible,
   font-size: 12px;
 }
 
-.type-references {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 6px 8px;
-  margin-bottom: 14px;
+/* What uses a type and what it uses: a card, as the field table is, so that it is not read past as more small print. */
+.type-relations {
+  margin-bottom: 16px;
+  overflow: clip;
+  border: 1px solid var(--surface-border);
+  border-radius: 8px;
+  background: var(--surface);
   font-size: 13px;
 }
 
-/* The two rows, what uses a type and what it uses, sit closer to each other than to what follows. */
-.type-references:has(+ .type-references) {
-  margin-bottom: 8px;
+/* Nothing uses the type and it uses nothing. */
+.type-relations:empty {
+  display: none;
+}
+
+/* The labels are a column of their own, so that the chips of both rows start at the same place. */
+.type-references {
+  display: grid;
+  grid-template-columns: 100px minmax(0, 1fr);
+  align-items: baseline;
+  justify-items: start;
+  gap: 8px 12px;
+  margin: 0;
+  padding: 10px 14px;
+}
+
+.type-references + .type-references {
+  border-top: 1px solid var(--surface-border);
 }
 
 .type-references-label {
-  color: var(--text-secondary);
+  color: var(--text-strong);
+  font-weight: 600;
+}
+
+.type-references-shown {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+@media (max-width: 599px) {
+  .type-references {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .type-references-list {
@@ -989,7 +1019,8 @@ a.doc-link:focus-visible,
  * list scrolls below it, so that what follows on the page stays in view.
  */
 .type-references-panel {
-  flex-basis: 100%;
+  grid-column: 1 / -1;
+  justify-self: stretch;
   min-width: 0;
   overflow: clip;
   border: 1px solid var(--surface-border);
@@ -1034,6 +1065,7 @@ a.doc-link:focus-visible,
 }
 
 .type-references-error {
+  display: block;
   color: var(--text-muted);
 }
 

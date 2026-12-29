@@ -125,8 +125,10 @@ const TypePage = ({ definition, page, json, context, children }: PropsType): JSX
                     </p>
                 )}
             </div>
-            <ReferencedBy fullName={definition.fullName} />
-            <DependsOn definition={definition} context={context} />
+            <div className="type-relations">
+                <ReferencedBy fullName={definition.fullName} />
+                <DependsOn definition={definition} context={context} />
+            </div>
             {doc && (
                 <Collapsible lines={7} className="type-doc">
                     <Markdown text={doc} />
