@@ -94,6 +94,79 @@ describe("catalogStats", () => {
     });
 });
 
+describe("catalogStats with pinned groups", () => {
+    const sky = [
+        "org.example.sky.stars", "org.example.sky.stars.catalog", "org.example.sky.stars.catalog.north",
+        "org.example.sky.stars.spectra", "org.example.sky.comets", "org.example.sky.comets",
+    ];
+
+    const pinnedStats = (namespaces: string[], pins: string[]) => {
+        const { groups, pinned } = catalogStats(indexOf(namespaces), pins);
+        return { pinned, groups: groups.map(({ name, count }) => [name, count]) };
+    };
+
+    it("puts a namespace and everything below it in the pinned group, ahead of larger ones", () => {
+        expect(pinnedStats(sky, ["org.example.sky.stars.catalog"])).toEqual({
+            pinned: 1,
+            groups: [["org.example.sky.stars.catalog", 2], ["org.example.sky.comets", 2], ["org.example.sky.stars", 2]],
+        });
+    });
+
+    it("matches whole segments, in the same case", () => {
+        expect(pinnedStats(["org.example.sky"], ["org.example.sk", "org.example.Sky", "org.exam"]))
+            .toEqual({ pinned: 0, groups: [["org.example.sky", 1]] });
+    });
+
+    it.each([
+        ["outer first", ["org.example.sky", "org.example.sky.stars.catalog"], [["org.example.sky", 4], ["org.example.sky.stars.catalog", 2]]],
+        ["inner first", ["org.example.sky.stars.catalog", "org.example.sky"], [["org.example.sky.stars.catalog", 2], ["org.example.sky", 4]]],
+    ])("counts each schema once, in the most specific of nested pins, %s", (_case, pins, groups) => {
+        expect(pinnedStats(sky, pins)).toEqual({ pinned: 2, groups });
+    });
+
+    it("leaves out a pinned group that holds nothing, and an outer pin that the inner ones emptied", () => {
+        expect(pinnedStats(["org.example.sky.stars"], ["org.other", "org.example", "org.example.sky"]))
+            .toEqual({ pinned: 1, groups: [["org.example.sky", 1]] });
+    });
+
+    it("leaves out an automatic group that a pin emptied", () => {
+        expect(pinnedStats(["org.example.sky.comets", "org.example.sea.tides"], ["org.example.sky.comets"]))
+            .toEqual({ pinned: 1, groups: [["org.example.sky.comets", 1], ["org.example.sea", 1]] });
+    });
+
+    it("lists pinned groups in the order given, then the others largest first", () => {
+        expect(pinnedStats(
+            ["a.b.c", "a.b.d", "a.b.d", "a.b.e", "a.b.f", "a.b.f", "a.b.f"],
+            ["a.b.e", "a.b.c", "a.b.e"],
+        )).toEqual({ pinned: 2, groups: [["a.b.e", 1], ["a.b.c", 1], ["a.b.f", 3], ["a.b.d", 2]] });
+    });
+
+    it("does not rename the other groups, whose depth goes by all namespaces", () => {
+        // Without the pinned namespace the others would share more, and be grouped a segment deeper.
+        expect(pinnedStats(["org.other.sea", "org.example.sky.a", "org.example.sky.b"], ["org.other"]))
+            .toEqual({ pinned: 1, groups: [["org.other", 1], ["org.example.sky", 2]] });
+    });
+
+    it("leaves schemas without a namespace in their own group", () => {
+        expect(pinnedStats(["", "org.example.sky"], ["org"]))
+            .toEqual({ pinned: 1, groups: [["org", 1], [NO_NAMESPACE_LABEL, 1]] });
+    });
+
+    it.each([
+        ["a pin that is one namespace", ["org.example.stars", "org.example.planets"], ["org.example.stars"], true],
+        ["a pin that holds two", ["org.example.sky.a", "org.example.sky.b"], ["org.example.sky"], false],
+        ["a pin above its one namespace", ["org.example.sky.a", "org.example.sea"], ["org.example.sky"], false],
+    ])("knows whether groups are still namespaces with %s", (_case, namespaces, pins, same) => {
+        expect(catalogStats(indexOf(namespaces), pins).groupsAreNamespaces).toBe(same);
+    });
+
+    it("has the same counts of everything else", () => {
+        const { schemas, namespaces, kinds } = catalogStats(indexOf(sky), ["org.example"]);
+
+        expect({ schemas, namespaces, kinds }).toEqual({ schemas: 6, namespaces: 5, kinds: [{ kind: "record", count: 6 }] });
+    });
+});
+
 describe("shareLabel", () => {
     it.each([
         [1, 1, "100%"],

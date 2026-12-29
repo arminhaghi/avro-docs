@@ -159,7 +159,7 @@ export async function startServer({ schemaFolder, appFolder, port, host, site = 
     // Events also come for files that do not matter, so the schema files themselves are compared.
     const check = () => {
         try {
-            const { files, warnings } = loadSchemas(schemaFolder);
+            const { files, warnings } = loadSchemas(schemaFolder, undefined, site.groups);
             const next = JSON.stringify(files);
             if (next !== served) {
                 served = next;

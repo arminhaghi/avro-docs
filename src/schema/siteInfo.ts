@@ -11,6 +11,8 @@ export interface SiteInfo {
     release?: string;
     /** Whether to show the schema browser sidebar on type pages. Default true. */
     sidebar?: boolean;
+    /** Namespaces pinned as groups in the home page's breakdown, in the order they are listed. */
+    groups?: string[];
 }
 
 export const DEFAULT_TITLE = "Avro Docs";
@@ -40,6 +42,38 @@ export function checkLabel(text: string, maxLength: number): Checked {
         return { problem: `can be at most ${maxLength} characters` };
     }
     return { value };
+}
+
+/**
+ * A namespace to group by. Only what cannot be one is refused: the app shows the names in schemas as they
+ * are written, so no letters are ruled out here either.
+ */
+export function checkNamespace(text: string): Checked {
+    const value = text.trim();
+    if (!value) {
+        return {};
+    }
+    if (unprintable.test(value)) {
+        return { problem: "cannot contain control characters, such as line breaks" };
+    }
+    if (value.includes(",")) {
+        return { problem: "takes one namespace without commas; repeat the option for each one" };
+    }
+    if (/\s/.test(value)) {
+        return { problem: "cannot contain spaces" };
+    }
+    if (/[*?]/.test(value)) {
+        return { problem: "cannot contain wildcards; a namespace takes in all that are below it" };
+    }
+    if (value.split(".").includes("")) {
+        return { problem: "cannot have an empty part, as in \"a..b\" or with a dot at either end" };
+    }
+    return { value };
+}
+
+/** Each group once, where it was first given. Undefined if there are none. */
+export function groupList(groups: string[]): string[] | undefined {
+    return groups.length > 0 ? Array.from(new Set(groups)) : undefined;
 }
 
 /**
@@ -75,5 +109,8 @@ export function readSiteInfo(index: JsonObject): SiteInfo {
         repoUrl: read(index.repoUrl, checkRepoUrl),
         release: read(index.release, text => checkLabel(text, MAX_RELEASE_LENGTH)),
         sidebar: typeof index.sidebar === "boolean" ? index.sidebar : undefined,
+        groups: Array.isArray(index.groups)
+            ? groupList(index.groups.map(group => read(group, checkNamespace)).filter(group => group !== undefined))
+            : undefined,
     };
 }

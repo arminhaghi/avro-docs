@@ -425,7 +425,15 @@ describe("readSchemaIndex", () => {
         expect(readSchemaIndex({ sidebar: true, schemas: [] })?.site).toEqual({ sidebar: true });
     });
 
+    it("gives the pinned groups that can be namespaces, each once", () => {
+        const groups = [" org.example.sky ", "a..b", 4, null, "", "org.example,com.example", "org.*", "org.example.sky", "com"];
+
+        expect(readSchemaIndex({ groups, schemas: [] })?.site).toEqual({ groups: ["org.example.sky", "com"] });
+    });
+
     it.each([
+        ["groups that are not a list", { groups: "org.example.sky" }],
+        ["a list without a usable group", { groups: ["a.", " ", ["org.example"]] }],
         ["values that are not strings", { title: 4, repoUrl: ["https://example.com"], release: null, sidebar: "no" }],
         ["empty values", { title: "  ", repoUrl: "", release: "\n" }],
         ["values that are too long", { title: "a".repeat(81), release: "1".repeat(41) }],

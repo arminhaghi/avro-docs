@@ -2,7 +2,7 @@ import * as fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { checkLabel, checkRepoUrl, DEFAULT_TITLE, MAX_RELEASE_LENGTH, MAX_TITLE_LENGTH, SiteInfo } from "../src/schema/siteInfo";
+import { checkLabel, checkNamespace, checkRepoUrl, DEFAULT_TITLE, groupList, MAX_RELEASE_LENGTH, MAX_TITLE_LENGTH, SiteInfo } from "../src/schema/siteInfo";
 import { buildSite } from "./build";
 import { COMMAND, Io } from "./command";
 import { startServer } from "./serve";
@@ -10,8 +10,10 @@ import { startServer } from "./serve";
 const DEFAULT_PORT = 4173;
 const DEFAULT_HOST = "localhost";
 
-// The second line of a usage line, under the first option.
-const siteUsage = `\n${" ".repeat(COMMAND.length + 9)}[--title <text>] [--repo-url <url>] [--release <text>] [--no-sidebar]`;
+// The further lines of a usage line, under the first option.
+const usageIndent = `\n${" ".repeat(COMMAND.length + 9)}`;
+const siteUsage = `${usageIndent}[--title <text>] [--repo-url <url>] [--release <text>] [--no-sidebar]`
+    + `${usageIndent}[--group <namespace>]...`;
 
 const help = `Turns a folder of Apache Avro schemas (.avsc) into a static documentation site.
 
@@ -34,6 +36,7 @@ Options:
       --repo-url <url>    Link to the repository of the schemas, http or https
       --release <text>    Version of the schemas to show, up to ${MAX_RELEASE_LENGTH} characters
       --no-sidebar        Hide the schema browser sidebar on type pages
+      --group <namespace> Pin a namespace group on the home page; repeat for more
   -h, --help              Show this help
   -v, --version           Show the version
 
@@ -50,11 +53,12 @@ const options = {
     "repo-url": { type: "string" },
     release: { type: "string" },
     "no-sidebar": { type: "boolean" },
+    group: { type: "string", multiple: true },
     help: { type: "boolean", short: "h" },
     version: { type: "boolean", short: "v" },
 } as const;
 
-const siteOptions = ["title", "repo-url", "release", "no-sidebar"];
+const siteOptions = ["title", "repo-url", "release", "no-sidebar", "group"];
 const commandOptions: Record<string, string[] | undefined> = {
     build: ["schemas", "out", "strict", ...siteOptions],
     serve: ["schemas", "port", "host", ...siteOptions],
@@ -133,11 +137,22 @@ export async function main(argv: string[], io: Io): Promise<number> {
             return usageError(`Option '--${name}' ${problem}.`);
         }
     }
+    const groups: string[] = [];
+    for (const given of values.group ?? []) {
+        const { value, problem } = checkNamespace(given);
+        if (problem) {
+            return usageError(`Option '--group' ${problem}.`);
+        }
+        if (value) {
+            groups.push(value);
+        }
+    }
     const site: SiteInfo = {
         title: checked.title.value,
         repoUrl: checked["repo-url"].value,
         release: checked.release.value,
         sidebar: values["no-sidebar"] ? false : undefined,
+        groups: groupList(groups),
     };
     const schemaFolder = path.resolve(schemas);
 

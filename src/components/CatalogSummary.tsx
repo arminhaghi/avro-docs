@@ -1,13 +1,16 @@
 /** The home page's summary of the catalog: a strip at its foot, with a breakdown that opens above it. */
 import { BarChartOutlined, DownOutlined } from "@ant-design/icons";
 import { useId, useLayoutEffect, useMemo, useRef, useState, type JSX, type RefObject } from "react";
-import { useSchemaIndex } from "../context/data";
+import { useSchemaIndex, useSiteInfo } from "../context/data";
 import { catalogStats, CatalogStats, shareLabel } from "../schema/catalogStats";
 import type { NamedKind } from "../schema/types";
 import { readBreakdownOpen, writeBreakdownOpen } from "../storage/breakdown";
 import { useFavorites, useRecents } from "../storage/savedPages";
 
-/** The breakdown lists up to this many groups in full, and only the top ones of a longer list. */
+/**
+ * The breakdown lists up to this many groups in full. A longer list is cut to the pinned groups, made up
+ * with the largest of the others to the second number.
+ */
 const MAX_GROUPS_IN_FULL = 8;
 const TOP_GROUPS = 6;
 
@@ -50,8 +53,11 @@ function useDockHeight(dockRef: RefObject<HTMLDivElement | null>) {
 const isSticky = (element: Element): boolean => getComputedStyle(element).position === "sticky";
 
 const Breakdown = ({ stats }: { stats: CatalogStats }): JSX.Element => {
-    const { schemas, groups, groupsAreNamespaces } = stats;
-    const shown = groups.length > MAX_GROUPS_IN_FULL ? groups.slice(0, TOP_GROUPS) : groups;
+    const { schemas, groups, pinned, groupsAreNamespaces } = stats;
+    // The pinned groups come first, so cutting the list never loses one.
+    const shown = groups.length > MAX_GROUPS_IN_FULL ? groups.slice(0, Math.max(TOP_GROUPS, pinned)) : groups;
+    // Not always the first row: a pinned group keeps its place, however small.
+    const largest = Math.max(...shown.map(group => group.count));
     const others = groups.slice(shown.length);
     const otherSchemas = others.reduce((total, group) => total + group.count, 0);
     const headingId = useId();
@@ -64,8 +70,8 @@ const Breakdown = ({ stats }: { stats: CatalogStats }): JSX.Element => {
                 <ul className="breakdown-list">
                     {shown.map(({ name, count }) => (
                         <li key={name}>
-                            {/* Against the largest group, which comes first and fills its row. */}
-                            <span className="breakdown-bar" style={{ width: `${count / groups[0].count * 100}%` }} aria-hidden />
+                            {/* Against the largest group listed, which fills its row. */}
+                            <span className="breakdown-bar" style={{ width: `${count / largest * 100}%` }} aria-hidden />
                             <span className="breakdown-name" title={name}>{name}</span>{" "}
                             <span className="breakdown-share">{shareLabel(count, schemas)}</span>{" "}
                             <span className="breakdown-count">{count}</span>
@@ -84,7 +90,8 @@ const Breakdown = ({ stats }: { stats: CatalogStats }): JSX.Element => {
 
 const CatalogSummary = (): JSX.Element => {
     const index = useSchemaIndex();
-    const stats = useMemo(() => catalogStats(index), [index]);
+    const { groups: pins } = useSiteInfo();
+    const stats = useMemo(() => catalogStats(index, pins), [index, pins]);
     const { schemas, kinds, namespaces, groups } = stats;
     const favorites = useFavorites(index);
     const recents = useRecents(index);

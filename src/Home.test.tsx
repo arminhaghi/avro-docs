@@ -4,9 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Home from "./Home";
 import logoMarkLight from "./assets/logo-mark-light.svg";
 import logoMarkDark from "./assets/logo-mark.svg";
-import { SchemaIndexContext, SchemaIndexProvider } from "./context/data";
+import { SchemaIndexContext, SchemaIndexProvider, SiteInfoContext } from "./context/data";
 import { ThemeProvider } from "./context/theme";
 import { createSchemaIndex, IndexEntry } from "./schema/schemaIndex";
+import type { SiteInfo } from "./schema/siteInfo";
 import type { NamedKind } from "./schema/types";
 import { writeBreakdownOpen } from "./storage/breakdown";
 import { clearRecents, readFavorites, readRecents, recordVisit, SavedPage, storageKey, toggleFavorite } from "./storage/savedPages";
@@ -370,10 +371,12 @@ const catalog = (parts: [namespace: string, count: number, kind?: NamedKind][]) 
 /** Namespaces that are a group each, with the sizes given. */
 const groupsOf = (...sizes: number[]) => catalog(sizes.map((size, i) => [`org.sky.group${i}`, size]));
 
-const openCatalog = (entries: IndexEntry[]) => render(
-    <SchemaIndexContext value={createSchemaIndex(entries)}>
-        <MemoryRouter><Home /></MemoryRouter>
-    </SchemaIndexContext>,
+const openCatalog = (entries: IndexEntry[], site: SiteInfo = {}) => render(
+    <SiteInfoContext value={site}>
+        <SchemaIndexContext value={createSchemaIndex(entries)}>
+            <MemoryRouter><Home /></MemoryRouter>
+        </SchemaIndexContext>
+    </SiteInfoContext>,
 );
 
 describe("the summary of the catalog", () => {
@@ -464,6 +467,50 @@ describe("the summary of the catalog", () => {
         expect(rows()).toHaveLength(6);
         expect(rows()[5]).toBe("org.sky.group5 9% 4");
         expect(screen.getByText("+3 other groups, 6 schemas")).toBeInTheDocument();
+    });
+
+    /** Namespaces org.sky.group0 and up, pinned by number. */
+    const pins = (...numbers: number[]) => ({ groups: numbers.map(number => `org.sky.group${number}`) });
+
+    it("lists a small pinned group first, and measures the bars against the largest listed", () => {
+        openCatalog(groupsOf(8, 4, 2), pins(2));
+
+        expect(rows()).toEqual(["org.sky.group2 14% 2", "org.sky.group0 57% 8", "org.sky.group1 29% 4"]);
+        expect(barWidths()).toEqual(["25%", "100%", "50%"]);
+    });
+
+    it("lists every group of eight, pinned ones first", () => {
+        openCatalog(groupsOf(8, 7, 6, 5, 4, 3, 2, 1), pins(7, 6));
+
+        expect(rows()).toHaveLength(8);
+        expect(rows().slice(0, 3)).toEqual(["org.sky.group7 3% 1", "org.sky.group6 6% 2", "org.sky.group0 22% 8"]);
+    });
+
+    it("makes up six rows with the largest of the others after the pinned groups", () => {
+        openCatalog(groupsOf(9, 8, 7, 6, 5, 4, 3, 2, 1), pins(8, 7));
+
+        expect(rows().map(row => row!.split(" ")[0])).toEqual(
+            [8, 7, 0, 1, 2, 3].map(number => `org.sky.group${number}`),
+        );
+        expect(screen.getByText("+3 other groups, 12 schemas")).toBeInTheDocument();
+    });
+
+    it("lists all pinned groups when there are six or more, and no others", () => {
+        openCatalog(groupsOf(9, 8, 7, 6, 5, 4, 3, 2, 1), pins(2, 3, 4, 5, 6, 7, 8));
+
+        expect(rows().map(row => row!.split(" ")[0])).toEqual(
+            [2, 3, 4, 5, 6, 7, 8].map(number => `org.sky.group${number}`),
+        );
+        // The largest group of all is not listed, so the largest one that is fills its row.
+        expect(barWidths()[0]).toBe("100%");
+        expect(screen.getByText("+2 other groups, 17 schemas")).toBeInTheDocument();
+    });
+
+    it("counts a pinned group, and has no breakdown when the pins make everything one group", () => {
+        openCatalog(groupsOf(2, 1), { groups: ["org.sky"] });
+
+        expect(items()).toEqual(["3 schemas", "3 records", "2 namespaces", "1 namespace group"]);
+        expect(screen.queryByRole("list")).not.toBeInTheDocument();
     });
 
     it("is not shown when there are no schemas", () => {

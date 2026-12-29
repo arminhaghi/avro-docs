@@ -962,7 +962,7 @@ a.sidebar-link:focus-visible {
   break-inside: avoid;
 }
 
-/* The share of the largest group, behind what the row says. */
+/* The group's size against the largest one listed, behind what the row says. */
 .breakdown-bar {
   position: absolute;
   top: 0;
