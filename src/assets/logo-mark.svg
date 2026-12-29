@@ -11,4 +11,15 @@
     <circle cx="172" cy="280" r="30" fill="#38BDF8"/>
     <circle cx="340" cy="280" r="30" fill="#38BDF8"/>
   </g>
+  <g fill="none" stroke="#E6F7FF" stroke-width="13" stroke-linecap="round" stroke-linejoin="round">
+    <path transform="translate(182.6 332.9) scale(0.900)" d="M0 0L22 47L44 0"/>
+    <path transform="translate(240.2 332.9) scale(0.900)" d="M0 47V0H18.5A13 13 0 0 1 18.5 26H0M17 26L32 47"/>
+    <path transform="translate(287.0 332.9) scale(0.900)" d="M23.5 0A23.5 23.5 0 1 1 23.5 47A23.5 23.5 0 1 1 23.5 0Z"/>
+  </g>
+  <g fill="none" stroke="#38BDF8" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">
+    <path transform="translate(179.5 400.3) scale(0.712)" d="M0 0V47H14.5A23.5 23.5 0 0 0 14.5 0Z"/>
+    <path transform="translate(220.8 400.3) scale(0.712)" d="M23.5 0A23.5 23.5 0 1 1 23.5 47A23.5 23.5 0 1 1 23.5 0Z"/>
+    <path transform="translate(268.5 400.3) scale(0.712)" d="M40 6.9A23.5 23.5 0 1 0 40 40.1"/>
+    <path transform="translate(311.2 400.3) scale(0.712)" d="M28.5 7.5C26 2.5 20.5 0 15 0C7.5 0 1.5 4.5 1.5 11.5C1.5 19.5 9 21.7 15 23.2C22.5 25 30 27.7 30 35.5C30 42.5 23 47 15 47C8 47 3 44 0 38.5"/>
+  </g>
 </svg>
